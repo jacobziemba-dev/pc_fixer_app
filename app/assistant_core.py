@@ -730,6 +730,209 @@ ASSISTANT_TOOLS = {
         confirm_label="Open",
         keywords=("troubleshooter", "troubleshoot"),
     ),
+    "check_windows_version": AssistantTool(
+        "check_windows_version",
+        "Check Windows version",
+        "Read Windows edition, version, build, and architecture.",
+        keywords=("windows version", "build number", "os version", "what windows"),
+    ),
+    "check_windows_activation": AssistantTool(
+        "check_windows_activation",
+        "Check Windows activation",
+        "Read Windows licensing/activation status.",
+        keywords=("activation", "license", "licensed", "product key"),
+    ),
+    "check_bitlocker_status": AssistantTool(
+        "check_bitlocker_status",
+        "Check BitLocker status",
+        "Read BitLocker protection status for volumes.",
+        keywords=("bitlocker", "encryption", "encrypted drive"),
+    ),
+    "check_tpm_secure_boot": AssistantTool(
+        "check_tpm_secure_boot",
+        "Check TPM and Secure Boot",
+        "Read TPM presence/readiness and Secure Boot state.",
+        keywords=("tpm", "secure boot", "uefi"),
+    ),
+    "check_system_volume": AssistantTool(
+        "check_system_volume",
+        "Check system volume",
+        "Read the default playback device master volume and mute state.",
+        keywords=("system volume", "master volume", "speaker volume"),
+    ),
+    "set_system_volume": AssistantTool(
+        "set_system_volume",
+        "Set system volume",
+        "Set the default playback device master volume.",
+        risk=LOW_RISK,
+        requires_confirmation=True,
+        payload_schema={"level": "float"},
+        confirm_label="Set Volume",
+        keywords=("set volume", "system volume", "master volume"),
+    ),
+    "mute_system_audio": AssistantTool(
+        "mute_system_audio",
+        "Mute system audio",
+        "Mute or unmute the default playback device.",
+        risk=LOW_RISK,
+        requires_confirmation=True,
+        payload_schema={"muted": "bool"},
+        confirm_label="Apply",
+        keywords=("mute system", "unmute system", "mute speakers"),
+    ),
+    "lock_workstation": AssistantTool(
+        "lock_workstation",
+        "Lock workstation",
+        "Lock the Windows session.",
+        risk=LOW_RISK,
+        requires_confirmation=True,
+        confirm_label="Lock",
+        keywords=("lock pc", "lock computer", "lock screen", "lock workstation"),
+    ),
+    "sleep_pc": AssistantTool(
+        "sleep_pc",
+        "Sleep PC",
+        "Put the PC to sleep.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        confirm_label="Sleep",
+        keywords=("sleep", "suspend", "put to sleep"),
+    ),
+    "list_scheduled_tasks": AssistantTool(
+        "list_scheduled_tasks",
+        "List scheduled tasks",
+        "List a capped set of non-disabled Windows scheduled tasks.",
+        payload_schema={"limit": "int?"},
+        keywords=("scheduled tasks", "task scheduler", "scheduled task"),
+    ),
+    "check_proxy_settings": AssistantTool(
+        "check_proxy_settings",
+        "Check proxy settings",
+        "Read WinHTTP and user proxy configuration.",
+        keywords=("proxy", "proxy settings"),
+    ),
+    "list_wifi_profiles": AssistantTool(
+        "list_wifi_profiles",
+        "List Wi-Fi profiles",
+        "List saved Wi-Fi profile names only. Never reads passwords.",
+        keywords=("wifi profiles", "saved wifi", "wireless profiles"),
+    ),
+    "start_defender_quick_scan": AssistantTool(
+        "start_defender_quick_scan",
+        "Start Defender quick scan",
+        "Run a Microsoft Defender quick scan.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        confirm_label="Scan",
+        keywords=("defender scan", "virus scan", "quick scan", "malware scan"),
+    ),
+    "flush_arp_cache": AssistantTool(
+        "flush_arp_cache",
+        "Flush ARP cache",
+        "Clear the Windows ARP cache.",
+        risk=LOW_RISK,
+        requires_confirmation=True,
+        confirm_label="Flush ARP",
+        keywords=("arp", "flush arp", "arp cache"),
+    ),
+    "generate_battery_health_report": AssistantTool(
+        "generate_battery_health_report",
+        "Generate battery health report",
+        "Write a powercfg battery report HTML file under reports/.",
+        risk=LOW_RISK,
+        requires_confirmation=True,
+        confirm_label="Generate",
+        keywords=("battery report", "battery health report"),
+    ),
+    "check_time_sync": AssistantTool(
+        "check_time_sync",
+        "Check time sync",
+        "Query Windows Time service sync status.",
+        keywords=("time sync", "clock sync", "ntp", "w32tm"),
+    ),
+    "list_local_users": AssistantTool(
+        "list_local_users",
+        "List local users",
+        "List local Windows user accounts and enabled state.",
+        keywords=("local users", "user accounts", "windows users"),
+    ),
+    "check_default_browser": AssistantTool(
+        "check_default_browser",
+        "Check default browser",
+        "Read the default HTTP/HTTPS browser association.",
+        keywords=("default browser", "browser association"),
+    ),
+    "check_windows_theme": AssistantTool(
+        "check_windows_theme",
+        "Check Windows theme",
+        "Read light/dark theme preferences for apps and system.",
+        keywords=("dark mode", "light mode", "theme", "dark theme"),
+    ),
+    "set_windows_theme": AssistantTool(
+        "set_windows_theme",
+        "Set Windows theme",
+        "Switch apps and system theme to light or dark.",
+        risk=LOW_RISK,
+        requires_confirmation=True,
+        payload_schema={"theme": "str"},
+        confirm_label="Set Theme",
+        keywords=("dark mode", "light mode", "set theme", "dark theme"),
+    ),
+    "restart_audio_service": AssistantTool(
+        "restart_audio_service",
+        "Restart audio service",
+        "Restart only the Windows Audio (Audiosrv) service.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        confirm_label="Restart Audio",
+        keywords=("restart audio", "audio service", "no sound"),
+    ),
+    "list_installed_programs": AssistantTool(
+        "list_installed_programs",
+        "List installed programs",
+        "List a capped set of installed program names from the registry summary.",
+        payload_schema={"limit": "int?"},
+        keywords=("installed programs", "installed apps", "software list"),
+    ),
+    "check_reliability_history": AssistantTool(
+        "check_reliability_history",
+        "Check reliability history",
+        "Summarize recent Application log warnings and errors.",
+        payload_schema={"days": "int?"},
+        keywords=("reliability", "app crashes", "recent errors"),
+    ),
+    "open_event_viewer": AssistantTool(
+        "open_event_viewer",
+        "Open Event Viewer",
+        "Launch Windows Event Viewer.",
+        risk=LOW_RISK,
+        confirm_label="Open",
+        keywords=("event viewer",),
+    ),
+    "open_system_information": AssistantTool(
+        "open_system_information",
+        "Open System Information",
+        "Launch msinfo32 System Information.",
+        risk=LOW_RISK,
+        confirm_label="Open",
+        keywords=("msinfo32", "system information"),
+    ),
+    "open_performance_monitor": AssistantTool(
+        "open_performance_monitor",
+        "Open Performance Monitor",
+        "Launch Windows Performance Monitor.",
+        risk=LOW_RISK,
+        confirm_label="Open",
+        keywords=("performance monitor", "perfmon"),
+    ),
+    "open_disk_management": AssistantTool(
+        "open_disk_management",
+        "Open Disk Management",
+        "Launch Windows Disk Management.",
+        risk=LOW_RISK,
+        confirm_label="Open",
+        keywords=("disk management", "diskmgmt"),
+    ),
 }
 
 ASSISTANT_SKILLS = {
@@ -1377,6 +1580,224 @@ ASSISTANT_SKILLS = {
         ASSISTANT_TOOLS["open_windows_troubleshooter"].requires_confirmation,
         "open_windows_troubleshooter",
     ),
+    "check_windows_version": AssistantSkill(
+        "check_windows_version",
+        "Read Windows edition, version, and build.",
+        {},
+        ASSISTANT_TOOLS["check_windows_version"].risk,
+        ASSISTANT_TOOLS["check_windows_version"].requires_confirmation,
+        "check_windows_version",
+    ),
+    "check_windows_activation": AssistantSkill(
+        "check_windows_activation",
+        "Read Windows activation/licensing status.",
+        {},
+        ASSISTANT_TOOLS["check_windows_activation"].risk,
+        ASSISTANT_TOOLS["check_windows_activation"].requires_confirmation,
+        "check_windows_activation",
+    ),
+    "check_bitlocker_status": AssistantSkill(
+        "check_bitlocker_status",
+        "Read BitLocker volume protection status.",
+        {},
+        ASSISTANT_TOOLS["check_bitlocker_status"].risk,
+        ASSISTANT_TOOLS["check_bitlocker_status"].requires_confirmation,
+        "check_bitlocker_status",
+    ),
+    "check_tpm_secure_boot": AssistantSkill(
+        "check_tpm_secure_boot",
+        "Read TPM and Secure Boot status.",
+        {},
+        ASSISTANT_TOOLS["check_tpm_secure_boot"].risk,
+        ASSISTANT_TOOLS["check_tpm_secure_boot"].requires_confirmation,
+        "check_tpm_secure_boot",
+    ),
+    "check_system_volume": AssistantSkill(
+        "check_system_volume",
+        "Read system master volume and mute state.",
+        {},
+        ASSISTANT_TOOLS["check_system_volume"].risk,
+        ASSISTANT_TOOLS["check_system_volume"].requires_confirmation,
+        "check_system_volume",
+    ),
+    "set_system_volume": AssistantSkill(
+        "set_system_volume",
+        "Set system master volume (0.0–1.0).",
+        {"level": "float"},
+        ASSISTANT_TOOLS["set_system_volume"].risk,
+        ASSISTANT_TOOLS["set_system_volume"].requires_confirmation,
+        "set_system_volume",
+        examples=({"type": "skill_request", "skill": "set_system_volume", "arguments": {"level": 0.4}},),
+    ),
+    "mute_system_audio": AssistantSkill(
+        "mute_system_audio",
+        "Mute or unmute system master audio.",
+        {"muted": "bool"},
+        ASSISTANT_TOOLS["mute_system_audio"].risk,
+        ASSISTANT_TOOLS["mute_system_audio"].requires_confirmation,
+        "mute_system_audio",
+    ),
+    "lock_workstation": AssistantSkill(
+        "lock_workstation",
+        "Lock the Windows workstation.",
+        {},
+        ASSISTANT_TOOLS["lock_workstation"].risk,
+        ASSISTANT_TOOLS["lock_workstation"].requires_confirmation,
+        "lock_workstation",
+    ),
+    "sleep_pc": AssistantSkill(
+        "sleep_pc",
+        "Put the PC to sleep.",
+        {},
+        ASSISTANT_TOOLS["sleep_pc"].risk,
+        ASSISTANT_TOOLS["sleep_pc"].requires_confirmation,
+        "sleep_pc",
+    ),
+    "list_scheduled_tasks": AssistantSkill(
+        "list_scheduled_tasks",
+        "List non-disabled scheduled tasks (capped).",
+        {"limit": "int?"},
+        ASSISTANT_TOOLS["list_scheduled_tasks"].risk,
+        ASSISTANT_TOOLS["list_scheduled_tasks"].requires_confirmation,
+        "list_scheduled_tasks",
+    ),
+    "check_proxy_settings": AssistantSkill(
+        "check_proxy_settings",
+        "Read proxy configuration.",
+        {},
+        ASSISTANT_TOOLS["check_proxy_settings"].risk,
+        ASSISTANT_TOOLS["check_proxy_settings"].requires_confirmation,
+        "check_proxy_settings",
+    ),
+    "list_wifi_profiles": AssistantSkill(
+        "list_wifi_profiles",
+        "List saved Wi-Fi profile names (never passwords).",
+        {},
+        ASSISTANT_TOOLS["list_wifi_profiles"].risk,
+        ASSISTANT_TOOLS["list_wifi_profiles"].requires_confirmation,
+        "list_wifi_profiles",
+    ),
+    "start_defender_quick_scan": AssistantSkill(
+        "start_defender_quick_scan",
+        "Run a Microsoft Defender quick scan.",
+        {},
+        ASSISTANT_TOOLS["start_defender_quick_scan"].risk,
+        ASSISTANT_TOOLS["start_defender_quick_scan"].requires_confirmation,
+        "start_defender_quick_scan",
+    ),
+    "flush_arp_cache": AssistantSkill(
+        "flush_arp_cache",
+        "Flush the Windows ARP cache.",
+        {},
+        ASSISTANT_TOOLS["flush_arp_cache"].risk,
+        ASSISTANT_TOOLS["flush_arp_cache"].requires_confirmation,
+        "flush_arp_cache",
+    ),
+    "generate_battery_health_report": AssistantSkill(
+        "generate_battery_health_report",
+        "Generate a powercfg battery health HTML report.",
+        {},
+        ASSISTANT_TOOLS["generate_battery_health_report"].risk,
+        ASSISTANT_TOOLS["generate_battery_health_report"].requires_confirmation,
+        "generate_battery_health_report",
+    ),
+    "check_time_sync": AssistantSkill(
+        "check_time_sync",
+        "Check Windows time sync status.",
+        {},
+        ASSISTANT_TOOLS["check_time_sync"].risk,
+        ASSISTANT_TOOLS["check_time_sync"].requires_confirmation,
+        "check_time_sync",
+    ),
+    "list_local_users": AssistantSkill(
+        "list_local_users",
+        "List local Windows user accounts.",
+        {},
+        ASSISTANT_TOOLS["list_local_users"].risk,
+        ASSISTANT_TOOLS["list_local_users"].requires_confirmation,
+        "list_local_users",
+    ),
+    "check_default_browser": AssistantSkill(
+        "check_default_browser",
+        "Read the default browser association.",
+        {},
+        ASSISTANT_TOOLS["check_default_browser"].risk,
+        ASSISTANT_TOOLS["check_default_browser"].requires_confirmation,
+        "check_default_browser",
+    ),
+    "check_windows_theme": AssistantSkill(
+        "check_windows_theme",
+        "Read light/dark theme preferences.",
+        {},
+        ASSISTANT_TOOLS["check_windows_theme"].risk,
+        ASSISTANT_TOOLS["check_windows_theme"].requires_confirmation,
+        "check_windows_theme",
+    ),
+    "set_windows_theme": AssistantSkill(
+        "set_windows_theme",
+        "Set Windows apps/system theme to light or dark.",
+        {"theme": "str"},
+        ASSISTANT_TOOLS["set_windows_theme"].risk,
+        ASSISTANT_TOOLS["set_windows_theme"].requires_confirmation,
+        "set_windows_theme",
+        examples=({"type": "skill_request", "skill": "set_windows_theme", "arguments": {"theme": "dark"}},),
+    ),
+    "restart_audio_service": AssistantSkill(
+        "restart_audio_service",
+        "Restart the Windows Audio service.",
+        {},
+        ASSISTANT_TOOLS["restart_audio_service"].risk,
+        ASSISTANT_TOOLS["restart_audio_service"].requires_confirmation,
+        "restart_audio_service",
+    ),
+    "list_installed_programs": AssistantSkill(
+        "list_installed_programs",
+        "List installed programs (capped).",
+        {"limit": "int?"},
+        ASSISTANT_TOOLS["list_installed_programs"].risk,
+        ASSISTANT_TOOLS["list_installed_programs"].requires_confirmation,
+        "list_installed_programs",
+    ),
+    "check_reliability_history": AssistantSkill(
+        "check_reliability_history",
+        "Summarize recent application warnings/errors.",
+        {"days": "int?"},
+        ASSISTANT_TOOLS["check_reliability_history"].risk,
+        ASSISTANT_TOOLS["check_reliability_history"].requires_confirmation,
+        "check_reliability_history",
+    ),
+    "open_event_viewer": AssistantSkill(
+        "open_event_viewer",
+        "Open Windows Event Viewer.",
+        {},
+        ASSISTANT_TOOLS["open_event_viewer"].risk,
+        ASSISTANT_TOOLS["open_event_viewer"].requires_confirmation,
+        "open_event_viewer",
+    ),
+    "open_system_information": AssistantSkill(
+        "open_system_information",
+        "Open System Information (msinfo32).",
+        {},
+        ASSISTANT_TOOLS["open_system_information"].risk,
+        ASSISTANT_TOOLS["open_system_information"].requires_confirmation,
+        "open_system_information",
+    ),
+    "open_performance_monitor": AssistantSkill(
+        "open_performance_monitor",
+        "Open Performance Monitor.",
+        {},
+        ASSISTANT_TOOLS["open_performance_monitor"].risk,
+        ASSISTANT_TOOLS["open_performance_monitor"].requires_confirmation,
+        "open_performance_monitor",
+    ),
+    "open_disk_management": AssistantSkill(
+        "open_disk_management",
+        "Open Disk Management.",
+        {},
+        ASSISTANT_TOOLS["open_disk_management"].risk,
+        ASSISTANT_TOOLS["open_disk_management"].requires_confirmation,
+        "open_disk_management",
+    ),
 }
 
 TAB_ACTION_KINDS = {
@@ -1406,7 +1827,7 @@ SKILL_DOMAIN_KEYWORDS = {
     "display": ("display", "monitor", "refresh rate", "screen", "hz", "resolution"),
     "audio": (
         "audio", "sound", "speaker", "volume", "mute", "muted", "unmute",
-        "route", "headphones", "headset",
+        "route", "headphones", "headset", "no sound",
     ),
     "layouts": ("layout", "layouts", "arrange", "snap window", "window layout", "desktop layout"),
     "startup": (
@@ -1416,21 +1837,25 @@ SKILL_DOMAIN_KEYWORDS = {
     "storage": (
         "storage", "disk", "drive", "large file", "large files", "duplicate",
         "folder size", "downloads", "desktop files", "space", "chkdsk", "free space",
-        "ssd", "hdd", "smart status",
+        "ssd", "hdd", "smart status", "bitlocker", "disk management",
         "slow", "lag", "sluggish", "performance", "freezing", "stutter",
     ),
     "cleanup": (
         "clean", "cleaning", "cleanup", "junk", "temp", "cache", "recycle",
         "free space", "free up", "disk cleanup",
     ),
-    "power": ("power", "battery", "power plan", "performance plan", "power saver"),
+    "power": (
+        "power", "battery", "power plan", "performance plan", "power saver",
+        "sleep", "lock", "suspend",
+    ),
     "security": (
         "security", "defender", "firewall", "update", "updates", "event log", "error",
         "sfc", "dism", "shutdown", "unexpected", "virus", "malware", "antivirus",
+        "activation", "license", "bitlocker", "tpm", "secure boot", "reliability",
     ),
     "hardware": (
         "hardware", "gpu", "cpu", "bios", "motherboard", "specs", "uptime",
-        "memory", "memory pressure", "ram", "usb", "bluetooth",
+        "memory", "memory pressure", "ram", "usb", "bluetooth", "tpm",
         "slow", "lag", "sluggish", "performance", "freezing", "stutter",
     ),
     "process": (
@@ -1441,7 +1866,9 @@ SKILL_DOMAIN_KEYWORDS = {
     "system": (
         "settings", "task manager", "resource monitor", "device manager",
         "explorer", "restore point", "open folder", "printer", "spooler",
-        "services", "troubleshoot", "troubleshooter",
+        "services", "troubleshoot", "troubleshooter", "theme", "dark mode",
+        "event viewer", "system information", "scheduled tasks", "proxy",
+        "default browser", "local users", "time sync", "arp",
     ),
 }
 
@@ -1556,6 +1983,33 @@ SKILL_DOMAINS = {
     "open_services_manager": ("system",),
     "open_disk_cleanup": ("system", "cleanup"),
     "open_windows_troubleshooter": ("system",),
+    "check_windows_version": ("system", "hardware"),
+    "check_windows_activation": ("security", "system"),
+    "check_bitlocker_status": ("security", "storage"),
+    "check_tpm_secure_boot": ("security", "hardware"),
+    "check_system_volume": ("audio",),
+    "set_system_volume": ("audio",),
+    "mute_system_audio": ("audio",),
+    "lock_workstation": ("power", "system"),
+    "sleep_pc": ("power",),
+    "list_scheduled_tasks": ("system",),
+    "check_proxy_settings": ("network", "system"),
+    "list_wifi_profiles": ("network",),
+    "start_defender_quick_scan": ("security",),
+    "flush_arp_cache": ("network",),
+    "generate_battery_health_report": ("power",),
+    "check_time_sync": ("system",),
+    "list_local_users": ("system", "security"),
+    "check_default_browser": ("system",),
+    "check_windows_theme": ("system",),
+    "set_windows_theme": ("system",),
+    "restart_audio_service": ("audio", "system"),
+    "list_installed_programs": ("startup", "system"),
+    "check_reliability_history": ("security", "system"),
+    "open_event_viewer": ("system", "security"),
+    "open_system_information": ("system", "hardware"),
+    "open_performance_monitor": ("system", "process"),
+    "open_disk_management": ("system", "storage"),
 }
 
 FULL_CATALOG_PROMPTS = (
@@ -2699,11 +3153,14 @@ def skill_request_to_action(request, snapshot=None):
         allowed = {
             "display", "network", "windows_update", "apps", "sound",
             "storage", "power", "privacy", "troubleshoot", "about",
+            "bluetooth", "accounts", "personalization", "gaming",
+            "windows_security", "date_time",
         }
         if page not in allowed:
             return None, (
                 "Settings page must be display, network, windows_update, apps, sound, "
-                "storage, power, privacy, troubleshoot, or about."
+                "storage, power, privacy, troubleshoot, about, bluetooth, accounts, "
+                "personalization, gaming, windows_security, or date_time."
             )
         return _action(
             kind,
@@ -2787,6 +3244,10 @@ def skill_request_to_action(request, snapshot=None):
         "open_device_manager",
         "open_services_manager",
         "open_disk_cleanup",
+        "open_event_viewer",
+        "open_system_information",
+        "open_performance_monitor",
+        "open_disk_management",
     }:
         return _action(kind, payload={"tool": kind.replace("open_", "")}), ""
 
@@ -2843,6 +3304,51 @@ def skill_request_to_action(request, snapshot=None):
             kind,
             description=f"Create a Windows restore point named \"{description}\".",
             payload={"description": description},
+        ), ""
+
+    if kind == "set_system_volume":
+        level = max(0.0, min(1.0, float(args["level"])))
+        return _action(
+            kind,
+            description=f"Set system volume to {int(round(level * 100))}%.",
+            payload={"level": level},
+        ), ""
+
+    if kind == "mute_system_audio":
+        muted = bool(args["muted"])
+        return _action(
+            kind,
+            description="Mute system audio." if muted else "Unmute system audio.",
+            payload={"muted": muted},
+        ), ""
+
+    if kind == "set_windows_theme":
+        theme = str(args.get("theme", "")).strip().lower()
+        if theme not in toolbox.THEME_KEYS:
+            return None, "Theme must be light or dark."
+        return _action(
+            kind,
+            description=f"Set Windows theme to {theme}.",
+            payload={"theme": theme},
+        ), ""
+
+    if kind == "list_scheduled_tasks":
+        limit = int(args.get("limit", 40)) if args.get("limit") is not None else 40
+        limit = max(1, min(limit, 80))
+        return _action(kind, payload={"limit": limit}), ""
+
+    if kind == "list_installed_programs":
+        limit = int(args.get("limit", 40)) if args.get("limit") is not None else 40
+        limit = max(1, min(limit, 80))
+        return _action(kind, payload={"limit": limit}), ""
+
+    if kind == "check_reliability_history":
+        days = int(args.get("days", 14)) if args.get("days") is not None else 14
+        days = max(1, min(days, 30))
+        return _action(
+            kind,
+            description=f"Check reliability-style app errors from the last {days} day(s).",
+            payload={"days": days},
         ), ""
 
     return _action(kind, payload={}), ""
@@ -3288,6 +3794,60 @@ def _execute_toolbox_action(action):
         return toolbox.start_sfc_scan()
     if kind == "open_windows_troubleshooter":
         return toolbox.open_windows_troubleshooter(payload.get("troubleshooter", ""))
+    if kind == "check_windows_version":
+        return toolbox.check_windows_version()
+    if kind == "check_windows_activation":
+        return toolbox.check_windows_activation()
+    if kind == "check_bitlocker_status":
+        return toolbox.check_bitlocker_status()
+    if kind == "check_tpm_secure_boot":
+        return toolbox.check_tpm_secure_boot()
+    if kind == "check_system_volume":
+        return toolbox.check_system_volume()
+    if kind == "set_system_volume":
+        return toolbox.set_system_volume(payload.get("level", 0.5))
+    if kind == "mute_system_audio":
+        return toolbox.mute_system_audio(bool(payload.get("muted", True)))
+    if kind == "lock_workstation":
+        return toolbox.lock_workstation()
+    if kind == "sleep_pc":
+        return toolbox.sleep_pc()
+    if kind == "list_scheduled_tasks":
+        return toolbox.list_scheduled_tasks(limit=payload.get("limit", 40))
+    if kind == "check_proxy_settings":
+        return toolbox.check_proxy_settings()
+    if kind == "list_wifi_profiles":
+        return toolbox.list_wifi_profiles()
+    if kind == "start_defender_quick_scan":
+        return toolbox.start_defender_quick_scan()
+    if kind == "flush_arp_cache":
+        return toolbox.flush_arp_cache()
+    if kind == "generate_battery_health_report":
+        return toolbox.generate_battery_health_report()
+    if kind == "check_time_sync":
+        return toolbox.check_time_sync()
+    if kind == "list_local_users":
+        return toolbox.list_local_users()
+    if kind == "check_default_browser":
+        return toolbox.check_default_browser()
+    if kind == "check_windows_theme":
+        return toolbox.check_windows_theme()
+    if kind == "set_windows_theme":
+        return toolbox.set_windows_theme(payload.get("theme", ""))
+    if kind == "restart_audio_service":
+        return toolbox.restart_audio_service()
+    if kind == "list_installed_programs":
+        return toolbox.list_installed_programs_summary(limit=payload.get("limit", 40))
+    if kind == "check_reliability_history":
+        return toolbox.check_reliability_history(days=payload.get("days", 14))
+    if kind == "open_event_viewer":
+        return toolbox.open_system_tool("event_viewer")
+    if kind == "open_system_information":
+        return toolbox.open_system_tool("system_information")
+    if kind == "open_performance_monitor":
+        return toolbox.open_system_tool("performance_monitor")
+    if kind == "open_disk_management":
+        return toolbox.open_system_tool("disk_management")
     return None
 
 

@@ -250,6 +250,50 @@ def set_session_mute(pid: int, muted: bool) -> bool:
         return False
 
 
+def _default_endpoint_volume():
+    """Return IAudioEndpointVolume for the default playback device."""
+    _require_windows_audio()
+    from ctypes import POINTER, cast
+
+    from comtypes import CLSCTX_ALL
+    from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+
+    speakers = AudioUtilities.GetSpeakers()
+    if speakers is None:
+        raise AudioControlError("No default playback device was found.")
+    interface = speakers.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+    return cast(interface, POINTER(IAudioEndpointVolume))
+
+
+def get_system_volume() -> dict[str, Any]:
+    """Read default playback device master volume and mute state."""
+    volume = _default_endpoint_volume()
+    level = float(volume.GetMasterVolumeLevelScalar())
+    muted = bool(volume.GetMute())
+    return {"level": level, "muted": muted, "percent": int(round(level * 100))}
+
+
+def set_system_volume(level: float) -> bool:
+    """Set default playback device master volume scalar (0.0–1.0)."""
+    try:
+        volume = _default_endpoint_volume()
+        clamped = max(0.0, min(1.0, float(level)))
+        volume.SetMasterVolumeLevelScalar(clamped, None)
+        return True
+    except Exception:
+        return False
+
+
+def set_system_mute(muted: bool) -> bool:
+    """Mute or unmute the default playback device."""
+    try:
+        volume = _default_endpoint_volume()
+        volume.SetMute(1 if muted else 0, None)
+        return True
+    except Exception:
+        return False
+
+
 def match_device_id(devices: list[OutputDevice], device_id: str) -> str:
     """Return a known device id, or empty string when unmatched / default."""
     if not device_id:

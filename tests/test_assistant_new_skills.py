@@ -37,6 +37,36 @@ NEW_WAVE_SKILLS = (
     "open_windows_troubleshooter",
 )
 
+WINDOWS_OS_WAVE_SKILLS = (
+    "check_windows_version",
+    "check_windows_activation",
+    "check_bitlocker_status",
+    "check_tpm_secure_boot",
+    "check_system_volume",
+    "set_system_volume",
+    "mute_system_audio",
+    "lock_workstation",
+    "sleep_pc",
+    "list_scheduled_tasks",
+    "check_proxy_settings",
+    "list_wifi_profiles",
+    "start_defender_quick_scan",
+    "flush_arp_cache",
+    "generate_battery_health_report",
+    "check_time_sync",
+    "list_local_users",
+    "check_default_browser",
+    "check_windows_theme",
+    "set_windows_theme",
+    "restart_audio_service",
+    "list_installed_programs",
+    "check_reliability_history",
+    "open_event_viewer",
+    "open_system_information",
+    "open_performance_monitor",
+    "open_disk_management",
+)
+
 
 def test_new_wave_skills_are_registered():
     for name in (
@@ -48,6 +78,7 @@ def test_new_wave_skills_are_registered():
         "capture_layout_snapshot",
         "set_default_audio_device",
         *NEW_WAVE_SKILLS,
+        *WINDOWS_OS_WAVE_SKILLS,
     ):
         assert name in ASSISTANT_SKILLS
         assert name in SKILL_DOMAINS
@@ -228,7 +259,7 @@ def test_open_storage_settings_page_allowed():
 
 
 def test_new_tools_exist_for_new_skills():
-    for name in NEW_WAVE_SKILLS:
+    for name in (*NEW_WAVE_SKILLS, *WINDOWS_OS_WAVE_SKILLS):
         skill = ASSISTANT_SKILLS[name]
         assert skill.action_kind in ASSISTANT_TOOLS
 
@@ -236,3 +267,99 @@ def test_new_tools_exist_for_new_skills():
 def test_toolbox_service_and_troubleshooter_allowlists():
     assert "spooler" in toolbox.SERVICE_STATUS_KEYS
     assert "printer" in toolbox.TROUBLESHOOTER_KEYS
+
+
+def test_set_system_volume_clamps_and_confirms():
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "set_system_volume",
+        "arguments": {"level": 1.5},
+    }, AssistantSnapshot(datetime.now()))
+
+    assert message == ""
+    assert action.kind == "set_system_volume"
+    assert action.payload == {"level": 1.0}
+    assert action.requires_confirmation is True
+    assert action.risk == LOW_RISK
+
+
+def test_set_windows_theme_rejects_unknown():
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "set_windows_theme",
+        "arguments": {"theme": "neon"},
+    }, AssistantSnapshot(datetime.now()))
+
+    assert action is None
+    assert "light or dark" in message.lower()
+
+
+def test_set_windows_theme_accepts_dark():
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "set_windows_theme",
+        "arguments": {"theme": "dark"},
+    }, AssistantSnapshot(datetime.now()))
+
+    assert message == ""
+    assert action.payload == {"theme": "dark"}
+    assert action.requires_confirmation is True
+
+
+def test_lock_and_sleep_require_confirmation():
+    for skill_name, risk in (("lock_workstation", LOW_RISK), ("sleep_pc", MEDIUM_RISK)):
+        action, message = skill_request_to_action({
+            "type": "skill_request",
+            "skill": skill_name,
+            "arguments": {},
+        }, AssistantSnapshot(datetime.now()))
+        assert message == ""
+        assert action.requires_confirmation is True
+        assert action.risk == risk
+
+
+def test_start_defender_quick_scan_requires_confirmation():
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "start_defender_quick_scan",
+        "arguments": {},
+    }, AssistantSnapshot(datetime.now()))
+    assert message == ""
+    assert action.requires_confirmation is True
+    assert action.risk == MEDIUM_RISK
+
+
+def test_open_event_viewer_no_confirmation():
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "open_event_viewer",
+        "arguments": {},
+    }, AssistantSnapshot(datetime.now()))
+    assert message == ""
+    assert action.requires_confirmation is False
+    assert action.risk == LOW_RISK
+
+
+def test_open_windows_security_settings_page_allowed():
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "open_windows_settings",
+        "arguments": {"page": "windows_security"},
+    }, AssistantSnapshot(datetime.now()))
+    assert message == ""
+    assert action.payload == {"page": "windows_security"}
+
+
+def test_check_reliability_history_clamps_days():
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "check_reliability_history",
+        "arguments": {"days": 99},
+    }, AssistantSnapshot(datetime.now()))
+    assert message == ""
+    assert action.payload == {"days": 30}
+
+
+def test_theme_keys_allowlist():
+    assert "light" in toolbox.THEME_KEYS
+    assert "dark" in toolbox.THEME_KEYS

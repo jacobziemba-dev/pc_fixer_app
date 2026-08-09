@@ -491,8 +491,12 @@ def open_system_tool(tool_key):
         "device_manager": ["devmgmt.msc"],
         "services": ["services.msc"],
         "disk_cleanup": ["cleanmgr.exe"],
+        "event_viewer": ["eventvwr.msc"],
+        "system_information": ["msinfo32.exe"],
+        "performance_monitor": ["perfmon.exe"],
+        "disk_management": ["diskmgmt.msc"],
     }
-    msc_keys = {"device_manager", "services"}
+    msc_keys = {"device_manager", "services", "event_viewer", "disk_management"}
     key = str(tool_key or "").strip().lower()
     command = mapping.get(key)
     if not command:
@@ -1321,6 +1325,12 @@ _SETTINGS_PAGES = {
     "privacy": "ms-settings:privacy",
     "troubleshoot": "ms-settings:troubleshoot",
     "about": "ms-settings:about",
+    "bluetooth": "ms-settings:bluetooth",
+    "accounts": "ms-settings:accounts",
+    "personalization": "ms-settings:personalization",
+    "gaming": "ms-settings:gaming-gamebar",
+    "windows_security": "ms-settings:windowsdefender",
+    "date_time": "ms-settings:dateandtime",
 }
 
 
@@ -1439,3 +1449,578 @@ def export_pc_report(path=None):
     except Exception as exc:
         return ToolResult(False, title, "Could not export the PC report.", errors=[str(exc)])
     return ToolResult(True, title, f"Report exported to {target}.", [str(target)])
+
+
+THEME_KEYS = frozenset({"light", "dark"})
+
+
+def check_windows_version():
+    title = "Windows Version"
+    if not is_windows():
+        return windows_only_result(title)
+    details = [
+        f"System: {platform.system()} {platform.release()}",
+        f"Version: {platform.version()}",
+        f"Architecture: {platform.machine()}",
+        f"Computer: {platform.node()}",
+    ]
+    data, error = _run_json_powershell(
+        "("
+        "Get-CimInstance Win32_OperatingSystem | "
+        "Select-Object Caption,Version,BuildNumber,OSArchitecture,InstallDate"
+        ") | ConvertTo-Json -Compress",
+        timeout=20,
+    )
+    if data:
+        details.extend(
+            [
+                f"Caption: {data.get('Caption', '')}",
+                f"Build: {data.get('BuildNumber', '')}",
+                f"OS architecture: {data.get('OSArchitecture', '')}",
+                f"Install date: {data.get('InstallDate', '')}",
+            ]
+        )
+    elif error:
+        details.append(f"Extra details unavailable: {error}")
+    caption = (data or {}).get("Caption") or f"Windows {platform.release()}"
+    build = (data or {}).get("BuildNumber") or platform.version()
+    return ToolResult(True, title, f"{caption} (build {build}).", details)
+
+
+def check_windows_activation():
+    title = "Windows Activation"
+    if not is_windows():
+        return windows_only_result(title)
+    data, error = _run_json_powershell(
+        "$status = @{ "
+        "0='Unlicensed'; 1='Licensed'; 2='OOBGrace'; 3='OOTGrace'; "
+        "4='NonGenuineGrace'; 5='Notification'; 6='ExtendedGrace' }; "
+        "Get-CimInstance SoftwareLicensingProduct -ErrorAction SilentlyContinue | "
+        "Where-Object { $_.PartialProductKey -and $_.Name -match 'Windows' } | "
+        "Select-Object Name,Description,PartialProductKey,"
+        "@{n='LicenseStatusText';e={$status[[int]$_.LicenseStatus]}},LicenseStatus | "
+        "ConvertTo-Json -Compress",
+        timeout=30,
+    )
+    if error and not data:
+        return ToolResult(False, title, "Could not read Windows activation status.", errors=[error])
+    items = _as_list(data)
+    if not items:
+        return ToolResult(True, title, "No Windows licensing products with a product key were found.", [])
+    details = []
+    for item in items[:8]:
+        details.append(
+            f"{item.get('Name', 'Windows')} — {item.get('LicenseStatusText', 'unknown')} "
+            f"(key …{item.get('PartialProductKey', '')})"
+        )
+    licensed = any(str(item.get("LicenseStatus")) == "1" for item in items)
+    summary = "Windows appears licensed." if licensed else "Windows may not be fully licensed."
+    return ToolResult(True, title, summary, details)
+
+
+def check_bitlocker_status():
+    title = "BitLocker Status"
+    if not is_windows():
+        return windows_only_result(title)
+    data, error = _run_json_powershell(
+        "Get-BitLockerVolume -ErrorAction SilentlyContinue | "
+        "Select-Object MountPoint,VolumeStatus,ProtectionStatus,EncryptionPercentage,VolumeType | "
+        "ConvertTo-Json -Compress",
+        timeout=30,
+    )
+    if error and not data:
+        return ToolResult(
+            False,
+            title,
+            "Could not read BitLocker status (may need elevation).",
+            errors=[error],
+        )
+    volumes = _as_list(data)
+    if not volumes:
+        return ToolResult(True, title, "No BitLocker volumes were reported.", [])
+    details = []
+    for volume in volumes:
+        details.append(
+            f"{volume.get('MountPoint', '?')} — {volume.get('VolumeStatus', '')} / "
+            f"protection {volume.get('ProtectionStatus', '')} "
+            f"({volume.get('EncryptionPercentage', '')}% encrypted)"
+        )
+    protected = sum(1 for volume in volumes if str(volume.get("ProtectionStatus")) in {"1", "On", "on"})
+    return ToolResult(
+        True,
+        title,
+        f"{protected} of {len(volumes)} volume(s) report BitLocker protection on.",
+        details,
+    )
+
+
+def check_tpm_secure_boot():
+    title = "TPM & Secure Boot"
+    if not is_windows():
+        return windows_only_result(title)
+    data, error = _run_json_powershell(
+        "$secure = $null; "
+        "try { $secure = Confirm-SecureBootUEFI -ErrorAction Stop } catch { $secure = $null }; "
+        "$tpm = Get-Tpm -ErrorAction SilentlyContinue | "
+        "Select-Object TpmPresent,TpmReady,TpmEnabled,TpmActivated; "
+        "[pscustomobject]@{ "
+        "SecureBoot=$secure; "
+        "TpmPresent=$tpm.TpmPresent; TpmReady=$tpm.TpmReady; "
+        "TpmEnabled=$tpm.TpmEnabled; TpmActivated=$tpm.TpmActivated "
+        "} | ConvertTo-Json -Compress",
+        timeout=25,
+    )
+    if error and not data:
+        return ToolResult(False, title, "Could not read TPM/Secure Boot status.", errors=[error])
+    details = [
+        f"Secure Boot: {data.get('SecureBoot')}",
+        f"TPM present: {data.get('TpmPresent')}",
+        f"TPM ready: {data.get('TpmReady')}",
+        f"TPM enabled: {data.get('TpmEnabled')}",
+        f"TPM activated: {data.get('TpmActivated')}",
+    ]
+    secure = data.get("SecureBoot")
+    tpm_ok = bool(data.get("TpmPresent")) and bool(data.get("TpmReady"))
+    summary = (
+        f"Secure Boot={'on' if secure else 'off/unavailable'}; "
+        f"TPM={'ready' if tpm_ok else 'not ready/absent'}."
+    )
+    return ToolResult(True, title, summary, details)
+
+
+def check_system_volume():
+    title = "System Volume"
+    if not is_windows():
+        return windows_only_result(title)
+    try:
+        from app import audio_control
+
+        info = audio_control.get_system_volume()
+    except Exception as exc:
+        return ToolResult(False, title, "Could not read system volume.", errors=[str(exc)])
+    muted = "muted" if info.get("muted") else "unmuted"
+    return ToolResult(
+        True,
+        title,
+        f"System volume is {info.get('percent', 0)}% ({muted}).",
+        [f"Level: {info.get('level', 0):.2f}", f"Muted: {info.get('muted')}"],
+    )
+
+
+def set_system_volume(level):
+    title = "Set System Volume"
+    if not is_windows():
+        return windows_only_result(title)
+    try:
+        clamped = max(0.0, min(1.0, float(level)))
+    except (TypeError, ValueError):
+        return ToolResult(False, title, "Volume level must be a number between 0 and 1.")
+    try:
+        from app import audio_control
+
+        ok = audio_control.set_system_volume(clamped)
+    except Exception as exc:
+        return ToolResult(False, title, "Could not set system volume.", errors=[str(exc)])
+    if not ok:
+        return ToolResult(False, title, "Could not set system volume.")
+    return ToolResult(True, title, f"System volume set to {int(round(clamped * 100))}%.")
+
+
+def mute_system_audio(muted=True):
+    title = "Mute System Audio"
+    if not is_windows():
+        return windows_only_result(title)
+    try:
+        from app import audio_control
+
+        ok = audio_control.set_system_mute(bool(muted))
+    except Exception as exc:
+        return ToolResult(False, title, "Could not update system mute.", errors=[str(exc)])
+    if not ok:
+        return ToolResult(False, title, "Could not update system mute.")
+    return ToolResult(
+        True,
+        title,
+        "System audio muted." if muted else "System audio unmuted.",
+    )
+
+
+def lock_workstation():
+    title = "Lock Workstation"
+    if not is_windows():
+        return windows_only_result(title)
+    code, _stdout, stderr = _run_command(
+        ["rundll32.exe", "user32.dll,LockWorkStation"],
+        timeout=10,
+    )
+    # LockWorkStation often returns immediately; treat launch success as ok.
+    if code not in (0, None) and stderr:
+        return ToolResult(False, title, "Could not lock the workstation.", errors=[stderr])
+    return ToolResult(True, title, "Lock workstation requested.")
+
+
+def sleep_pc():
+    title = "Sleep PC"
+    if not is_windows():
+        return windows_only_result(title)
+    # First arg 0 = sleep (not hibernate), force=1, disable wake events=0.
+    code, _stdout, stderr = _run_command(
+        ["rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0"],
+        timeout=15,
+    )
+    if code != 0 and stderr:
+        return ToolResult(False, title, "Could not put the PC to sleep.", errors=[stderr])
+    return ToolResult(True, title, "Sleep requested.")
+
+
+def list_scheduled_tasks(limit=40):
+    title = "Scheduled Tasks"
+    if not is_windows():
+        return windows_only_result(title)
+    capped = max(1, min(int(limit or 40), 80))
+    data, error = _run_json_powershell(
+        f"Get-ScheduledTask -ErrorAction SilentlyContinue | "
+        f"Where-Object {{ $_.State -ne 'Disabled' }} | "
+        f"Select-Object -First {capped} TaskName,TaskPath,State | "
+        f"ConvertTo-Json -Compress",
+        timeout=45,
+    )
+    if error and not data:
+        return ToolResult(False, title, "Could not list scheduled tasks.", errors=[error])
+    tasks = _as_list(data)
+    details = [
+        f"{item.get('TaskPath', '')}{item.get('TaskName', '')} — {item.get('State', '')}"
+        for item in tasks
+    ]
+    return ToolResult(True, title, f"{len(tasks)} non-disabled scheduled task(s) listed.", details)
+
+
+def check_proxy_settings():
+    title = "Proxy Settings"
+    if not is_windows():
+        return windows_only_result(title)
+    details = []
+    code, stdout, stderr = _run_command(["netsh", "winhttp", "show", "proxy"], timeout=15)
+    if stdout:
+        details.extend(line.strip() for line in stdout.splitlines() if line.strip())
+    data, error = _run_json_powershell(
+        "$p = Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' "
+        "-ErrorAction SilentlyContinue; "
+        "[pscustomobject]@{ ProxyEnable=$p.ProxyEnable; ProxyServer=$p.ProxyServer; "
+        "AutoConfigURL=$p.AutoConfigURL } | ConvertTo-Json -Compress",
+        timeout=15,
+    )
+    if data:
+        details.append(f"User ProxyEnable: {data.get('ProxyEnable')}")
+        if data.get("ProxyServer"):
+            details.append(f"User ProxyServer: {data.get('ProxyServer')}")
+        if data.get("AutoConfigURL"):
+            details.append(f"AutoConfigURL: {data.get('AutoConfigURL')}")
+    elif error:
+        details.append(f"User proxy read note: {error}")
+    if code != 0 and not details:
+        return ToolResult(False, title, "Could not read proxy settings.", errors=[stderr] if stderr else [])
+    enabled = bool((data or {}).get("ProxyEnable"))
+    summary = "A user proxy appears enabled." if enabled else "No user proxy enable flag is set."
+    return ToolResult(True, title, summary, details)
+
+
+def list_wifi_profiles():
+    title = "Wi-Fi Profiles"
+    if not is_windows():
+        return windows_only_result(title)
+    code, stdout, stderr = _run_command(["netsh", "wlan", "show", "profiles"], timeout=20)
+    if code != 0:
+        return ToolResult(False, title, "Could not list Wi-Fi profiles.", errors=[stderr or stdout])
+    profiles = []
+    for line in (stdout or "").splitlines():
+        lowered = line.lower()
+        if "all user profile" in lowered or "user profile" in lowered:
+            if ":" in line:
+                name = line.split(":", 1)[1].strip()
+                if name:
+                    profiles.append(name)
+    # Never request or include keys/passwords.
+    details = profiles[:60]
+    return ToolResult(
+        True,
+        title,
+        f"{len(details)} Wi-Fi profile name(s) found (passwords not read).",
+        details,
+    )
+
+
+def start_defender_quick_scan():
+    title = "Defender Quick Scan"
+    if not is_windows():
+        return windows_only_result(title)
+    code, stdout, stderr = _run_powershell(
+        "Start-MpScan -ScanType QuickScan -ErrorAction Stop",
+        timeout=600,
+    )
+    if code != 0:
+        # Fallback to MpCmdRun when PowerShell cmdlet is unavailable.
+        mp = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Windows Defender" / "MpCmdRun.exe"
+        if mp.exists():
+            code, stdout, stderr = _run_command([str(mp), "-Scan", "-ScanType", "1"], timeout=600)
+    details = [line.strip() for line in (stdout or "").splitlines() if line.strip()][-20:]
+    success = code == 0
+    return ToolResult(
+        success,
+        title,
+        "Defender quick scan finished." if success else "Defender quick scan failed or needs elevation.",
+        details,
+        [stderr] if stderr else [],
+    )
+
+
+def flush_arp_cache():
+    title = "Flush ARP Cache"
+    if not is_windows():
+        return windows_only_result(title)
+    code, stdout, stderr = _run_command(
+        ["netsh", "interface", "ip", "delete", "arpcache"],
+        timeout=20,
+    )
+    success = code == 0
+    return ToolResult(
+        success,
+        title,
+        "ARP cache flushed." if success else "Could not flush the ARP cache.",
+        [stdout] if stdout else [],
+        [stderr] if stderr else [],
+    )
+
+
+def generate_battery_health_report():
+    title = "Battery Health Report"
+    if not is_windows():
+        return windows_only_result(title)
+    try:
+        REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+        target = REPORTS_DIR / f"battery_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.html"
+        code, stdout, stderr = _run_command(
+            ["powercfg", "/batteryreport", "/output", str(target)],
+            timeout=60,
+        )
+    except Exception as exc:
+        return ToolResult(False, title, "Could not generate a battery report.", errors=[str(exc)])
+    if code != 0:
+        return ToolResult(
+            False,
+            title,
+            "Battery report failed (desktop PCs without a battery may not support this).",
+            errors=[stderr or stdout],
+        )
+    return ToolResult(True, title, f"Battery report written to {target}.", [str(target)])
+
+
+def check_time_sync():
+    title = "Time Sync"
+    if not is_windows():
+        return windows_only_result(title)
+    code, stdout, stderr = _run_command(["w32tm", "/query", "/status"], timeout=20)
+    details = [line.strip() for line in (stdout or "").splitlines() if line.strip()][:20]
+    if code != 0 and not details:
+        return ToolResult(False, title, "Could not query Windows time sync status.", errors=[stderr])
+    source = next((line for line in details if line.lower().startswith("source:")), "Source unknown")
+    return ToolResult(True, title, source, details)
+
+
+def list_local_users():
+    title = "Local Users"
+    if not is_windows():
+        return windows_only_result(title)
+    data, error = _run_json_powershell(
+        "Get-LocalUser -ErrorAction SilentlyContinue | "
+        "Select-Object Name,Enabled,LastLogon,Description | ConvertTo-Json -Compress",
+        timeout=25,
+    )
+    if error and not data:
+        return ToolResult(False, title, "Could not list local users.", errors=[error])
+    users = _as_list(data)
+    details = []
+    for user in users[:40]:
+        enabled = "enabled" if user.get("Enabled") else "disabled"
+        details.append(
+            f"{user.get('Name', '')} — {enabled}; last logon {user.get('LastLogon') or 'n/a'}"
+        )
+    enabled_count = sum(1 for user in users if user.get("Enabled"))
+    return ToolResult(
+        True,
+        title,
+        f"{enabled_count} enabled local user(s) of {len(users)} listed.",
+        details,
+    )
+
+
+def check_default_browser():
+    title = "Default Browser"
+    if not is_windows():
+        return windows_only_result(title)
+    data, error = _run_json_powershell(
+        "$https = Get-ItemProperty -Path "
+        "'HKCU:\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice' "
+        "-ErrorAction SilentlyContinue; "
+        "$http = Get-ItemProperty -Path "
+        "'HKCU:\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\http\\UserChoice' "
+        "-ErrorAction SilentlyContinue; "
+        "[pscustomobject]@{ HttpsProgId=$https.ProgId; HttpProgId=$http.ProgId } | "
+        "ConvertTo-Json -Compress",
+        timeout=15,
+    )
+    if error and not data:
+        return ToolResult(False, title, "Could not read the default browser association.", errors=[error])
+    prog = (data or {}).get("HttpsProgId") or (data or {}).get("HttpProgId") or "unknown"
+    return ToolResult(
+        True,
+        title,
+        f"Default HTTPS handler ProgId: {prog}.",
+        [
+            f"HTTPS: {(data or {}).get('HttpsProgId', '')}",
+            f"HTTP: {(data or {}).get('HttpProgId', '')}",
+        ],
+    )
+
+
+def check_windows_theme():
+    title = "Windows Theme"
+    if not is_windows():
+        return windows_only_result(title)
+    data, error = _run_json_powershell(
+        "$p = Get-ItemProperty -Path "
+        "'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize' "
+        "-ErrorAction SilentlyContinue; "
+        "[pscustomobject]@{ AppsUseLightTheme=$p.AppsUseLightTheme; "
+        "SystemUsesLightTheme=$p.SystemUsesLightTheme } | ConvertTo-Json -Compress",
+        timeout=15,
+    )
+    if error and not data:
+        return ToolResult(False, title, "Could not read Windows theme settings.", errors=[error])
+    apps_light = bool((data or {}).get("AppsUseLightTheme", 1))
+    system_light = bool((data or {}).get("SystemUsesLightTheme", 1))
+    return ToolResult(
+        True,
+        title,
+        f"Apps theme: {'light' if apps_light else 'dark'}; system theme: "
+        f"{'light' if system_light else 'dark'}.",
+        [
+            f"AppsUseLightTheme: {(data or {}).get('AppsUseLightTheme')}",
+            f"SystemUsesLightTheme: {(data or {}).get('SystemUsesLightTheme')}",
+        ],
+    )
+
+
+def set_windows_theme(theme_name):
+    title = "Set Windows Theme"
+    if not is_windows():
+        return windows_only_result(title)
+    key = str(theme_name or "").strip().lower()
+    if key not in THEME_KEYS:
+        return ToolResult(
+            False,
+            title,
+            "Theme must be light or dark.",
+            errors=[f"Allowed themes: {', '.join(sorted(THEME_KEYS))}"],
+        )
+    value = 1 if key == "light" else 0
+    code, stdout, stderr = _run_powershell(
+        "$path = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'; "
+        f"Set-ItemProperty -Path $path -Name AppsUseLightTheme -Value {value} -Type DWord; "
+        f"Set-ItemProperty -Path $path -Name SystemUsesLightTheme -Value {value} -Type DWord",
+        timeout=15,
+    )
+    success = code == 0
+    return ToolResult(
+        success,
+        title,
+        f"Windows theme set to {key}." if success else "Could not set Windows theme.",
+        [stdout] if stdout else [],
+        [stderr] if stderr else [],
+    )
+
+
+def restart_audio_service():
+    title = "Restart Audio Service"
+    if not is_windows():
+        return windows_only_result(title)
+    code, stdout, stderr = _run_powershell(
+        "Restart-Service -Name Audiosrv -Force -ErrorAction Stop",
+        timeout=45,
+    )
+    success = code == 0
+    return ToolResult(
+        success,
+        title,
+        "Windows Audio service restarted." if success else "Could not restart the Windows Audio service.",
+        [stdout] if stdout else [],
+        [stderr] if stderr else [],
+    )
+
+
+def list_installed_programs_summary(limit=40):
+    title = "Installed Programs"
+    if not is_windows():
+        return windows_only_result(title)
+    capped = max(1, min(int(limit or 40), 80))
+    try:
+        programs = sysinfo.get_installed_programs()
+    except Exception as exc:
+        return ToolResult(False, title, "Could not list installed programs.", errors=[str(exc)])
+    # Prefer recently installed / named entries; keep payload small.
+    sorted_programs = sorted(
+        programs or [],
+        key=lambda item: str(item.get("name", "")).lower(),
+    )
+    details = []
+    for item in sorted_programs[:capped]:
+        name = item.get("name") or ""
+        version = item.get("version") or ""
+        publisher = item.get("publisher") or ""
+        if not name:
+            continue
+        suffix = f" {version}" if version else ""
+        pub = f" ({publisher})" if publisher else ""
+        details.append(f"{name}{suffix}{pub}")
+    return ToolResult(
+        True,
+        title,
+        f"{len(details)} installed program(s) listed (capped).",
+        details,
+    )
+
+
+def check_reliability_history(days=14):
+    title = "Reliability History"
+    if not is_windows():
+        return windows_only_result(title)
+    capped_days = max(1, min(int(days or 14), 30))
+    data, error = _run_json_powershell(
+        f"$since = (Get-Date).AddDays(-{capped_days}); "
+        "Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2,3; StartTime=$since} "
+        "-MaxEvents 25 -ErrorAction SilentlyContinue | "
+        "ForEach-Object { "
+        "$msg = if ($_.Message) { ($_.Message -split [Environment]::NewLine)[0] } else { '' }; "
+        "[pscustomobject]@{ Time=$_.TimeCreated; Id=$_.Id; Provider=$_.ProviderName; "
+        "Level=$_.LevelDisplayName; Message=$msg } "
+        "} | ConvertTo-Json -Compress",
+        timeout=45,
+    )
+    if error and not data:
+        return ToolResult(False, title, "Could not read recent application errors.", errors=[error])
+    events = _as_list(data)
+    details = []
+    for event in events:
+        message = str(event.get("Message") or "").strip()
+        if len(message) > 120:
+            message = message[:117] + "..."
+        details.append(
+            f"{event.get('Time', '')} [{event.get('Level', '')}] "
+            f"{event.get('Provider', '')} ({event.get('Id', '')}): {message}"
+        )
+    return ToolResult(
+        True,
+        title,
+        f"{len(events)} recent application warning/error event(s) in the last {capped_days} day(s).",
+        details,
+    )

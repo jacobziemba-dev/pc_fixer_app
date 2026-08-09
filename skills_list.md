@@ -50,7 +50,7 @@ This file documents what the PC Fix assistant can request through LLM chat. The 
 | `check_pending_reboot` | `check_pending_reboot` | Read-only | No | Checks whether Windows reports a pending reboot. |
 | `check_battery_report` | `check_battery_report` | Read-only | No | Reads laptop battery charge and capacity signals when a battery is present. |
 | `restart_explorer` | `restart_explorer` | Low | Yes | Restarts Windows Explorer to recover a frozen taskbar or desktop shell. |
-| `open_windows_settings` | `open_windows_settings` | Low | No | Opens one allowlisted Windows Settings page (`display`, `network`, `windows_update`, `apps`, `sound`, `storage`, `power`, `privacy`, `troubleshoot`, `about`). |
+| `open_windows_settings` | `open_windows_settings` | Low | No | Opens one allowlisted Windows Settings page (`display`, `network`, `windows_update`, `apps`, `sound`, `storage`, `power`, `privacy`, `troubleshoot`, `about`, `bluetooth`, `accounts`, `personalization`, `gaming`, `windows_security`, `date_time`). |
 | `open_known_folder` | `open_known_folder` | Low | No | Opens one allowlisted known folder (`temp`, `downloads`, `desktop`, `documents`, `pictures`, `startup`, `local_appdata`, `recycle_bin`). |
 | `create_restore_point` | `create_restore_point` | Medium | Yes | Requests a Windows system restore point before higher-risk repair operations. |
 | `export_pc_report` | `export_pc_report` | Read-only | No | Writes a local diagnostic report with system summary and startup review details. |
@@ -95,6 +95,33 @@ This file documents what the PC Fix assistant can request through LLM chat. The 
 | `open_services_manager` | `open_services_manager` | Low | No | Opens the Windows Services manager (`services.msc`). |
 | `open_disk_cleanup` | `open_disk_cleanup` | Low | No | Opens the Windows Disk Cleanup UI without deleting anything automatically. |
 | `open_windows_troubleshooter` | `open_windows_troubleshooter` | Low | No | Opens one allowlisted troubleshooter (`internet`, `network_adapter`, `audio`, `printer`, `bluetooth`, `windows_update`). |
+| `check_windows_version` | `check_windows_version` | Read-only | No | Reads Windows edition, version, build, and architecture. |
+| `check_windows_activation` | `check_windows_activation` | Read-only | No | Reads Windows licensing/activation status (partial product key only). |
+| `check_bitlocker_status` | `check_bitlocker_status` | Read-only | No | Reads BitLocker volume protection and encryption status where available. |
+| `check_tpm_secure_boot` | `check_tpm_secure_boot` | Read-only | No | Reads TPM presence/readiness and Secure Boot state. |
+| `check_system_volume` | `check_system_volume` | Read-only | No | Reads default playback device master volume and mute state. |
+| `set_system_volume` | `set_system_volume` | Low | Yes | Sets default playback device master volume (`level` 0.0–1.0). |
+| `mute_system_audio` | `mute_system_audio` | Low | Yes | Mutes or unmutes the default playback device. |
+| `lock_workstation` | `lock_workstation` | Low | Yes | Locks the Windows session. |
+| `sleep_pc` | `sleep_pc` | Medium | Yes | Puts the PC to sleep. |
+| `list_scheduled_tasks` | `list_scheduled_tasks` | Read-only | No | Lists a capped set of non-disabled scheduled tasks. |
+| `check_proxy_settings` | `check_proxy_settings` | Read-only | No | Reads WinHTTP and user proxy configuration. |
+| `list_wifi_profiles` | `list_wifi_profiles` | Read-only | No | Lists saved Wi-Fi profile names only. Never reads passwords. |
+| `start_defender_quick_scan` | `start_defender_quick_scan` | Medium | Yes | Runs a Microsoft Defender quick scan. |
+| `flush_arp_cache` | `flush_arp_cache` | Low | Yes | Clears the Windows ARP cache. |
+| `generate_battery_health_report` | `generate_battery_health_report` | Low | Yes | Writes a `powercfg` battery report HTML file under `reports/`. |
+| `check_time_sync` | `check_time_sync` | Read-only | No | Queries Windows Time sync status. |
+| `list_local_users` | `list_local_users` | Read-only | No | Lists local user accounts and enabled state. |
+| `check_default_browser` | `check_default_browser` | Read-only | No | Reads the default HTTP/HTTPS browser association ProgId. |
+| `check_windows_theme` | `check_windows_theme` | Read-only | No | Reads light/dark theme preferences for apps and system. |
+| `set_windows_theme` | `set_windows_theme` | Low | Yes | Sets apps and system theme to `light` or `dark`. |
+| `restart_audio_service` | `restart_audio_service` | Medium | Yes | Restarts only the Windows Audio (`Audiosrv`) service. |
+| `list_installed_programs` | `list_installed_programs` | Read-only | No | Lists a capped set of installed program names from the registry summary. |
+| `check_reliability_history` | `check_reliability_history` | Read-only | No | Summarizes recent Application log warnings/errors (capped). |
+| `open_event_viewer` | `open_event_viewer` | Low | No | Opens Windows Event Viewer. |
+| `open_system_information` | `open_system_information` | Low | No | Opens System Information (`msinfo32`). |
+| `open_performance_monitor` | `open_performance_monitor` | Low | No | Opens Performance Monitor. |
+| `open_disk_management` | `open_disk_management` | Low | No | Opens Disk Management. |
 
 ## Skill Request Format
 
@@ -133,7 +160,7 @@ Target-based examples:
 - Duplicate scan options: optional `min_size_mb` and `limit_groups`.
 - End process targets: `pid`, or `process_name` / `app` matched from the snapshot top-process lists.
 - Startup toggle targets: `enabled` plus `name` and/or `source` resolved from the snapshot; optional `command` when re-enabling.
-- Settings page targets: `page` with `display`, `network`, `windows_update`, `apps`, `sound`, `storage`, `power`, `privacy`, `troubleshoot`, or `about`.
+- Settings page targets: `page` with `display`, `network`, `windows_update`, `apps`, `sound`, `storage`, `power`, `privacy`, `troubleshoot`, `about`, `bluetooth`, `accounts`, `personalization`, `gaming`, `windows_security`, or `date_time`.
 - Known folder targets: `folder` with `temp`, `downloads`, `desktop`, `documents`, `pictures`, `startup`, `local_appdata`, or `recycle_bin`.
 - DNS/ping hosts: allowlisted only (`one.one.one.one`, `1.1.1.1`, `dns.google`, `8.8.8.8`, `cloudflare.com`, `microsoft.com`, `www.microsoft.com`).
 - Restore point options: optional `description`.
@@ -144,3 +171,7 @@ Target-based examples:
 - Troubleshooter keys: `internet`, `network_adapter`, `audio`, `printer`, `bluetooth`, `windows_update`.
 - Unexpected shutdown options: optional `hours` (1–168, default 72).
 - Volume scan options: optional drive letter `volume` such as `C` or `C:`; defaults to the system drive.
+- System volume: `level` float 0.0–1.0 for `set_system_volume`; `muted` bool for `mute_system_audio`.
+- Theme: `theme` with `light` or `dark`.
+- Scheduled task / installed program list options: optional `limit` (1–80).
+- Reliability history options: optional `days` (1–30, default 14).

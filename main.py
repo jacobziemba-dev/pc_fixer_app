@@ -24,6 +24,7 @@ _LAZY_TABS = {
     9: ("app.startup_tab", "StartupTab", "Startup & Programs"),
     10: ("app.hardware_tab", "HardwareTab", "PC Setup"),
     11: ("app.reports_tab", "ReportsTab", "Reports"),
+    12: ("app.screenshot_tab", "ScreenshotTab", "Screenshot"),
 }
 
 _TOOL_SEARCH = {
@@ -62,6 +63,11 @@ _TOOL_SEARCH = {
     "spec": 10,
     "report": 11,
     "history": 11,
+    "screenshot": 12,
+    "screen": 12,
+    "capture": 12,
+    "snip": 12,
+    "grab": 12,
 }
 
 
@@ -96,6 +102,7 @@ class MainWindow(QMainWindow):
             "Startup & Programs",
             "PC Setup",
             "Reports",
+            "Screenshot",
         ]
 
         self.stack = QStackedWidget()
@@ -111,6 +118,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(_placeholder("Loading Startup & Programs..."))
         self.stack.addWidget(_placeholder("Loading PC Setup..."))
         self.stack.addWidget(_placeholder("Loading Reports..."))
+        self.stack.addWidget(_placeholder("Loading Screenshot..."))
 
         self._loaded_tabs = {0}  # Dashboard is eager
         self.stack.currentChanged.connect(self._ensure_tab_loaded)
@@ -204,6 +212,7 @@ class MainWindow(QMainWindow):
             (3, "Cleanup"),
             (9, "Startup"),
             (8, "Layouts"),
+            (12, "Screenshot"),
             (2, "Tools"),
             (11, "Settings"),
         ):

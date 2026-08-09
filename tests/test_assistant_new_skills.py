@@ -1,4 +1,5 @@
 from datetime import datetime
+from unittest.mock import patch
 
 from app.assistant_core import (
     ASSISTANT_SKILLS,
@@ -10,8 +11,11 @@ from app.assistant_core import (
     READ_ONLY,
     skill_request_to_action,
     validate_skill_request,
+    execute_assistant_action,
+    AssistantAction,
 )
 from app import toolbox
+from app.toolbox import ToolResult
 
 
 NEW_WAVE_SKILLS = (
@@ -67,6 +71,33 @@ WINDOWS_OS_WAVE_SKILLS = (
     "open_disk_management",
 )
 
+USEFUL_ACTION_SKILLS = (
+    "close_app",
+    "restart_app",
+    "open_app_settings",
+    "disable_startup_app",
+    "fix_internet_basic",
+    "set_dns_provider",
+    "reset_dns_to_automatic",
+    "open_wifi_settings",
+    "open_proxy_settings",
+    "open_network_reset_settings",
+    "clean_downloads_old_files",
+    "empty_temp_and_recycle_bin",
+    "open_large_file_location",
+    "create_cleanup_report",
+    "repair_windows_update_basic",
+    "run_defender_quick_scan",
+    "restart_audio_stack",
+    "restart_bluetooth_stack",
+    "clear_print_queue",
+    "set_sleep_timeout",
+    "set_display_sleep_timeout",
+    "set_default_printer",
+    "open_printer_queue",
+    "toggle_night_light_settings",
+)
+
 
 def test_new_wave_skills_are_registered():
     for name in (
@@ -79,6 +110,7 @@ def test_new_wave_skills_are_registered():
         "set_default_audio_device",
         *NEW_WAVE_SKILLS,
         *WINDOWS_OS_WAVE_SKILLS,
+        *USEFUL_ACTION_SKILLS,
     ):
         assert name in ASSISTANT_SKILLS
         assert name in SKILL_DOMAINS
@@ -259,7 +291,7 @@ def test_open_storage_settings_page_allowed():
 
 
 def test_new_tools_exist_for_new_skills():
-    for name in (*NEW_WAVE_SKILLS, *WINDOWS_OS_WAVE_SKILLS):
+    for name in (*NEW_WAVE_SKILLS, *WINDOWS_OS_WAVE_SKILLS, *USEFUL_ACTION_SKILLS):
         skill = ASSISTANT_SKILLS[name]
         assert skill.action_kind in ASSISTANT_TOOLS
 
@@ -363,3 +395,187 @@ def test_check_reliability_history_clamps_days():
 def test_theme_keys_allowlist():
     assert "light" in toolbox.THEME_KEYS
     assert "dark" in toolbox.THEME_KEYS
+
+
+def test_set_dns_provider_resolves_adapter_and_rejects_unknown_provider():
+    snapshot = AssistantSnapshot(
+        datetime.now(),
+        network_adapters=[{"name": "Wi-Fi", "is_up": True}],
+    )
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "set_dns_provider",
+        "arguments": {"provider": "cloudflare"},
+    }, snapshot)
+
+    assert message == ""
+    assert action.kind == "set_dns_provider"
+    assert action.payload == {"adapter_name": "Wi-Fi", "provider": "cloudflare"}
+    assert action.requires_confirmation is True
+    assert action.risk == MEDIUM_RISK
+
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "set_dns_provider",
+        "arguments": {"provider": "custom"},
+    }, snapshot)
+    assert action is None
+    assert "cloudflare" in message.lower()
+
+
+def test_reset_dns_to_automatic_resolves_adapter():
+    snapshot = AssistantSnapshot(
+        datetime.now(),
+        network_adapters=[{"name": "Ethernet", "is_up": True}],
+    )
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "reset_dns_to_automatic",
+        "arguments": {},
+    }, snapshot)
+
+    assert message == ""
+    assert action.kind == "reset_dns_to_automatic"
+    assert action.payload == {"adapter_name": "Ethernet"}
+    assert action.requires_confirmation is True
+
+
+def test_close_and_restart_app_require_snapshot_and_confirmation(monkeypatch):
+    monkeypatch.setattr(
+        "app.assistant_core.sysinfo.is_process_termination_allowed",
+        lambda pid, name="": (True, name or "ok"),
+    )
+    snapshot = AssistantSnapshot(
+        datetime.now(),
+        top_cpu_processes=[{"pid": 77, "name": "demo.exe", "exe": r"C:\Apps\demo.exe"}],
+    )
+
+    close_action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "close_app",
+        "arguments": {"app": "demo"},
+    }, snapshot)
+    assert message == ""
+    assert close_action.payload == {"pid": 77}
+    assert close_action.requires_confirmation is True
+
+    restart_action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "restart_app",
+        "arguments": {"process_name": "demo"},
+    }, snapshot)
+    assert message == ""
+    assert restart_action.payload == {"pid": 77, "executable_path": r"C:\Apps\demo.exe"}
+    assert restart_action.requires_confirmation is True
+
+
+def test_restart_app_rejects_when_executable_path_missing(monkeypatch):
+    monkeypatch.setattr(
+        "app.assistant_core.sysinfo.is_process_termination_allowed",
+        lambda pid, name="": (True, name or "ok"),
+    )
+    snapshot = AssistantSnapshot(
+        datetime.now(),
+        top_cpu_processes=[{"pid": 77, "name": "demo.exe"}],
+    )
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "restart_app",
+        "arguments": {"app": "demo"},
+    }, snapshot)
+    assert action is None
+    assert "executable path" in message.lower()
+
+
+def test_disable_startup_app_wraps_existing_startup_toggle():
+    snapshot = AssistantSnapshot(
+        datetime.now(),
+        startup_items=[{"name": "Teams", "source": "HKCU\\Run", "command": "teams.exe"}],
+    )
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "disable_startup_app",
+        "arguments": {"name": "teams"},
+    }, snapshot)
+
+    assert message == ""
+    assert action.kind == "disable_startup_app"
+    assert action.payload == {"name": "Teams", "source": "HKCU\\Run", "command": "teams.exe"}
+    assert action.requires_confirmation is True
+
+
+def test_timeout_and_download_age_clamps():
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "set_sleep_timeout",
+        "arguments": {"ac_minutes": 999, "dc_minutes": -5},
+    }, AssistantSnapshot(datetime.now()))
+    assert message == ""
+    assert action.payload == {"ac_minutes": 240, "dc_minutes": 0}
+    assert action.requires_confirmation is True
+    assert action.risk == LOW_RISK
+
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "clean_downloads_old_files",
+        "arguments": {"days_old": 1},
+    }, AssistantSnapshot(datetime.now()))
+    assert message == ""
+    assert action.payload == {"days_old": 7}
+    assert action.requires_confirmation is True
+
+
+def test_printer_actions_resolve_from_installed_printers(monkeypatch):
+    monkeypatch.setattr(
+        "app.assistant_core.sysinfo.list_printers",
+        lambda: [{"name": "Office Printer", "is_default": False}],
+    )
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "set_default_printer",
+        "arguments": {"printer": "office"},
+    }, AssistantSnapshot(datetime.now()))
+    assert message == ""
+    assert action.payload == {"printer_name": "Office Printer"}
+    assert action.requires_confirmation is True
+
+    action, message = skill_request_to_action({
+        "type": "skill_request",
+        "skill": "open_printer_queue",
+        "arguments": {"printer_name": "office"},
+    }, AssistantSnapshot(datetime.now()))
+    assert message == ""
+    assert action.payload == {"printer_name": "Office Printer"}
+    assert action.requires_confirmation is False
+
+
+def test_settings_alias_skills_map_to_allowed_pages():
+    cases = {
+        "open_app_settings": "app_settings",
+        "open_wifi_settings": "wifi",
+        "open_proxy_settings": "proxy",
+        "open_network_reset_settings": "network_reset",
+        "toggle_night_light_settings": "night_light",
+    }
+    for skill, page in cases.items():
+        action, message = skill_request_to_action({
+            "type": "skill_request",
+            "skill": skill,
+            "arguments": {},
+        }, AssistantSnapshot(datetime.now()))
+        assert message == ""
+        assert action.kind == "open_windows_settings"
+        assert action.payload == {"page": page}
+
+
+def test_useful_action_dispatch_calls_toolbox_helper():
+    with patch("app.assistant_core.toolbox.fix_internet_basic") as fix, \
+         patch("app.assistant_core.tool_history.add_result"), \
+         patch("app.assistant_core.collect_assistant_snapshot", return_value=AssistantSnapshot(datetime.now())):
+        fix.return_value = ToolResult(True, "Basic Internet Repair", "Fixed.")
+        result, _snapshot = execute_assistant_action(
+            AssistantAction("1", "fix_internet_basic", "Fix", "Fix", MEDIUM_RISK),
+            AssistantSnapshot(datetime.now()),
+        )
+    assert result.success is True
+    fix.assert_called_once()

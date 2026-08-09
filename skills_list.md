@@ -122,6 +122,30 @@ This file documents what the PC Fix assistant can request through LLM chat. The 
 | `open_system_information` | `open_system_information` | Low | No | Opens System Information (`msinfo32`). |
 | `open_performance_monitor` | `open_performance_monitor` | Low | No | Opens Performance Monitor. |
 | `open_disk_management` | `open_disk_management` | Low | No | Opens Disk Management. |
+| `close_app` | `close_app` | Medium | Yes | Closes one non-protected app resolved from the live process snapshot. |
+| `restart_app` | `restart_app` | Medium | Yes | Closes and relaunches one non-protected app only when the snapshot includes its executable path. |
+| `open_app_settings` | `open_windows_settings` | Low | No | Opens Windows installed-app settings. |
+| `disable_startup_app` | `disable_startup_app` | Medium | Yes | Disables one startup app resolved from the startup snapshot. |
+| `fix_internet_basic` | `fix_internet_basic` | Medium | Yes | Runs a fixed basic repair sequence: flush DNS, flush ARP, and renew IP. |
+| `set_dns_provider` | `set_dns_provider` | Medium | Yes | Sets one resolved adapter DNS to `cloudflare`, `google`, or `quad9`. |
+| `reset_dns_to_automatic` | `reset_dns_to_automatic` | Medium | Yes | Restores one resolved adapter DNS settings to automatic/DHCP. |
+| `open_wifi_settings` | `open_windows_settings` | Low | No | Opens Wi-Fi settings. |
+| `open_proxy_settings` | `open_windows_settings` | Low | No | Opens Proxy settings. |
+| `open_network_reset_settings` | `open_windows_settings` | Low | No | Opens Network status/reset settings. |
+| `clean_downloads_old_files` | `clean_downloads_old_files` | Medium | Yes | Deletes files under Downloads older than a clamped age. |
+| `empty_temp_and_recycle_bin` | `empty_temp_and_recycle_bin` | Medium | Yes | Cleans safe temp cleanup categories and empties the Recycle Bin. |
+| `open_large_file_location` | `open_large_file_location` | Low | No | Opens Explorer to an allowlisted file path under user folders. |
+| `create_cleanup_report` | `create_cleanup_report` | Read-only | No | Writes a cleanup candidates report without deleting files. |
+| `repair_windows_update_basic` | `repair_windows_update_basic` | Medium | Yes | Restarts Windows Update-related services only. |
+| `run_defender_quick_scan` | `start_defender_quick_scan` | Medium | Yes | Runs a Microsoft Defender quick scan. |
+| `restart_audio_stack` | `restart_audio_stack` | Medium | Yes | Restarts the Windows Audio service. |
+| `restart_bluetooth_stack` | `restart_bluetooth_stack` | Medium | Yes | Restarts the Windows Bluetooth service. |
+| `clear_print_queue` | `clear_print_queue` | Medium | Yes | Clears queued spooler files only and restarts the Print Spooler. |
+| `set_sleep_timeout` | `set_sleep_timeout` | Low | Yes | Sets AC and/or battery sleep timeout in minutes. |
+| `set_display_sleep_timeout` | `set_display_sleep_timeout` | Low | Yes | Sets AC and/or battery screen-off timeout in minutes. |
+| `set_default_printer` | `set_default_printer` | Low | Yes | Sets a resolved installed printer as the default printer. |
+| `open_printer_queue` | `open_printer_queue` | Low | No | Opens a resolved printer queue. |
+| `toggle_night_light_settings` | `open_windows_settings` | Low | No | Opens Night Light settings; it does not edit registry values. |
 
 ## Skill Request Format
 
@@ -160,7 +184,7 @@ Target-based examples:
 - Duplicate scan options: optional `min_size_mb` and `limit_groups`.
 - End process targets: `pid`, or `process_name` / `app` matched from the snapshot top-process lists.
 - Startup toggle targets: `enabled` plus `name` and/or `source` resolved from the snapshot; optional `command` when re-enabling.
-- Settings page targets: `page` with `display`, `network`, `windows_update`, `apps`, `sound`, `storage`, `power`, `privacy`, `troubleshoot`, `about`, `bluetooth`, `accounts`, `personalization`, `gaming`, `windows_security`, or `date_time`.
+- Settings page targets: `page` with `display`, `network`, `windows_update`, `apps`, `sound`, `storage`, `power`, `privacy`, `troubleshoot`, `about`, `bluetooth`, `accounts`, `personalization`, `gaming`, `windows_security`, `date_time`, `wifi`, `proxy`, `network_reset`, `app_settings`, `startup_apps`, or `night_light`.
 - Known folder targets: `folder` with `temp`, `downloads`, `desktop`, `documents`, `pictures`, `startup`, `local_appdata`, or `recycle_bin`.
 - DNS/ping hosts: allowlisted only (`one.one.one.one`, `1.1.1.1`, `dns.google`, `8.8.8.8`, `cloudflare.com`, `microsoft.com`, `www.microsoft.com`).
 - Restore point options: optional `description`.
@@ -175,3 +199,9 @@ Target-based examples:
 - Theme: `theme` with `light` or `dark`.
 - Scheduled task / installed program list options: optional `limit` (1–80).
 - Reliability history options: optional `days` (1–30, default 14).
+- App close/restart targets: `pid`, `process_name`, or `app` from the live process snapshot; restart also requires a known executable path in that snapshot.
+- DNS provider targets: optional `adapter_name` plus `provider` with `cloudflare`, `google`, or `quad9`.
+- Printer targets: optional `printer_name` or `printer`; if omitted, Python uses a single installed printer or the default printer when unambiguous.
+- Sleep/display timeout options: optional `ac_minutes` and/or `dc_minutes`, clamped to 0–240.
+- Downloads cleanup options: optional `days_old`, clamped to 7–3650.
+- Large-file location target: `file_path` must exist under an allowlisted user folder.

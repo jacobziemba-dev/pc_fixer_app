@@ -270,6 +270,16 @@ DNS_PING_HOSTS = frozenset({
     "www.microsoft.com",
 })
 
+DNS_PROVIDER_SERVERS = {
+    "cloudflare": ("1.1.1.1", "1.0.0.1"),
+    "google": ("8.8.8.8", "8.8.4.4"),
+    "quad9": ("9.9.9.9", "149.112.112.112"),
+}
+
+
+def _ps_quote(value):
+    return "'" + str(value or "").replace("'", "''") + "'"
+
 
 def list_network_adapter_names():
     """Lightweight adapter list for assistant snapshot targeting."""
@@ -586,6 +596,57 @@ def list_printers():
             f"[{item.get('port', '')}]"
         )
     return ToolResult(True, title, f"{len(printers)} printer(s) found.", details)
+
+
+def set_default_printer(printer_name):
+    title = "Set Default Printer"
+    if not is_windows():
+        return windows_only_result(title)
+    name = str(printer_name or "").strip()
+    if not name:
+        return ToolResult(False, title, "No printer was selected.", errors=["Missing printer name"])
+    data, error = _run_json_powershell(
+        f"Get-Printer -Name {_ps_quote(name)} -ErrorAction SilentlyContinue | "
+        "Select-Object -First 1 Name | ConvertTo-Json -Compress",
+        timeout=15,
+    )
+    if error and not data:
+        return ToolResult(False, title, "Could not verify the selected printer.", errors=[error])
+    if not data:
+        return ToolResult(False, title, "No matching printer was found.", errors=[name])
+    code, stdout, stderr = _run_powershell(
+        f"(New-Object -ComObject WScript.Network).SetDefaultPrinter({_ps_quote(name)})",
+        timeout=20,
+    )
+    success = code == 0
+    return ToolResult(
+        success,
+        title,
+        f"Default printer set to {name}." if success else "Could not set the default printer.",
+        [stdout] if stdout else [],
+        [stderr] if stderr else [],
+    )
+
+
+def open_printer_queue(printer_name):
+    title = "Open Printer Queue"
+    if not is_windows():
+        return windows_only_result(title)
+    name = str(printer_name or "").strip()
+    if not name:
+        return ToolResult(False, title, "No printer was selected.", errors=["Missing printer name"])
+    code, stdout, stderr = _run_command(
+        ["rundll32.exe", "printui.dll,PrintUIEntry", "/o", "/n", name],
+        timeout=15,
+    )
+    success = code == 0
+    return ToolResult(
+        success,
+        title,
+        f"Opened printer queue for {name}." if success else "Could not open the printer queue.",
+        [stdout] if stdout else [],
+        [stderr] if stderr else [],
+    )
 
 
 def list_usb_devices():
@@ -1010,6 +1071,91 @@ def restart_network_adapter(adapter_name):
     )
 
 
+def set_dns_provider(adapter_name, provider):
+    title = "Set DNS Provider"
+    if not is_windows():
+        return windows_only_result(title)
+    adapter = str(adapter_name or "").strip()
+    key = str(provider or "").strip().lower()
+    servers = DNS_PROVIDER_SERVERS.get(key)
+    if not adapter:
+        return ToolResult(False, title, "No network adapter was selected.", errors=["Missing adapter name"])
+    if not servers:
+        return ToolResult(
+            False,
+            title,
+            "DNS provider is not on the allowlist.",
+            errors=[f"Allowed providers: {', '.join(sorted(DNS_PROVIDER_SERVERS))}"],
+        )
+    server_literal = "@(" + ",".join(_ps_quote(server) for server in servers) + ")"
+    code, stdout, stderr = _run_powershell(
+        f"Set-DnsClientServerAddress -InterfaceAlias {_ps_quote(adapter)} "
+        f"-ServerAddresses {server_literal} -ErrorAction Stop",
+        timeout=30,
+    )
+    success = code == 0
+    return ToolResult(
+        success,
+        title,
+        f"Set {adapter} DNS to {key} ({', '.join(servers)})."
+        if success
+        else f"Could not set DNS for {adapter}.",
+        [stdout] if stdout else [],
+        [stderr] if stderr else [],
+    )
+
+
+def reset_dns_to_automatic(adapter_name):
+    title = "Reset DNS to Automatic"
+    if not is_windows():
+        return windows_only_result(title)
+    adapter = str(adapter_name or "").strip()
+    if not adapter:
+        return ToolResult(False, title, "No network adapter was selected.", errors=["Missing adapter name"])
+    code, stdout, stderr = _run_powershell(
+        f"Set-DnsClientServerAddress -InterfaceAlias {_ps_quote(adapter)} "
+        "-ResetServerAddresses -ErrorAction Stop",
+        timeout=30,
+    )
+    success = code == 0
+    return ToolResult(
+        success,
+        title,
+        f"Reset {adapter} DNS to automatic." if success else f"Could not reset DNS for {adapter}.",
+        [stdout] if stdout else [],
+        [stderr] if stderr else [],
+    )
+
+
+def fix_internet_basic():
+    title = "Basic Internet Repair"
+    if not is_windows():
+        return windows_only_result(title)
+    steps = [
+        ("Flush DNS", ["ipconfig", "/flushdns"]),
+        ("Flush ARP", ["netsh", "interface", "ip", "delete", "arpcache"]),
+        ("Renew IP", ["ipconfig", "/renew"]),
+    ]
+    details = []
+    errors = []
+    for label, command in steps:
+        code, stdout, stderr = _run_command(command, timeout=45)
+        ok = code == 0
+        details.append(f"{label}: {'ok' if ok else 'failed'}")
+        if stdout:
+            lines = [line.strip()[:120] for line in stdout.splitlines() if line.strip()]
+            details.extend(lines[:3])
+        if stderr and not ok:
+            errors.append(f"{label}: {stderr}")
+    return ToolResult(
+        not errors,
+        title,
+        "Basic internet repair steps finished." if not errors else "Some internet repair steps failed.",
+        details[:16],
+        errors,
+    )
+
+
 def check_power_plan():
     title = "Power Plan"
     if not is_windows():
@@ -1184,10 +1330,39 @@ def end_process(pid):
     return ToolResult(success, title, message, errors=[] if success else [message])
 
 
+def close_app(pid):
+    result = end_process(pid)
+    return ToolResult(result.success, "Close App", result.summary, result.details, result.errors)
+
+
+def restart_app(pid, executable_path):
+    title = "Restart App"
+    close_result = close_app(pid)
+    if not close_result.success:
+        return ToolResult(False, title, "Could not close the app before restart.", close_result.details, close_result.errors)
+    exe = Path(str(executable_path or "")).expanduser()
+    try:
+        resolved = exe.resolve()
+    except OSError as exc:
+        return ToolResult(False, title, "App executable path could not be resolved.", errors=[str(exc)])
+    if not resolved.is_file() or resolved.suffix.lower() != ".exe":
+        return ToolResult(False, title, "App executable path is not a valid .exe file.", errors=[str(resolved)])
+    try:
+        subprocess.Popen([str(resolved)], close_fds=True)
+    except OSError as exc:
+        return ToolResult(False, title, "App was closed but could not be relaunched.", errors=[str(exc)])
+    return ToolResult(True, title, f"Restarted {resolved.name}.", [str(resolved)])
+
+
 def set_startup_item_enabled(name, source, enabled, command=""):
     title = "Startup Item"
     success, message = sysinfo.set_startup_item_enabled(name, source, enabled, command=command)
     return ToolResult(success, title, message, errors=[] if success else [message])
+
+
+def disable_startup_app(name, source, command=""):
+    result = set_startup_item_enabled(name, source, False, command=command)
+    return ToolResult(result.success, "Disable Startup App", result.summary, result.details, result.errors)
 
 
 def renew_ip_address():
@@ -1331,6 +1506,12 @@ _SETTINGS_PAGES = {
     "gaming": "ms-settings:gaming-gamebar",
     "windows_security": "ms-settings:windowsdefender",
     "date_time": "ms-settings:dateandtime",
+    "wifi": "ms-settings:network-wifi",
+    "proxy": "ms-settings:network-proxy",
+    "network_reset": "ms-settings:network-status",
+    "app_settings": "ms-settings:appsfeatures",
+    "startup_apps": "ms-settings:startupapps",
+    "night_light": "ms-settings:nightlight",
 }
 
 
@@ -1449,6 +1630,140 @@ def export_pc_report(path=None):
     except Exception as exc:
         return ToolResult(False, title, "Could not export the PC report.", errors=[str(exc)])
     return ToolResult(True, title, f"Report exported to {target}.", [str(target)])
+
+
+def _downloads_files_older_than(days_old, limit=500):
+    days = max(7, min(int(days_old or 30), 3650))
+    downloads = (Path.home() / "Downloads").expanduser().resolve()
+    if not downloads.is_dir():
+        return days, downloads, []
+    cutoff = datetime.now().timestamp() - (days * 86400)
+    matches = []
+    for path in downloads.rglob("*"):
+        if len(matches) >= limit:
+            break
+        try:
+            if path.is_file() and path.stat().st_mtime < cutoff:
+                matches.append(path)
+        except OSError:
+            continue
+    return days, downloads, matches
+
+
+def create_cleanup_report(days_old=30):
+    title = "Cleanup Report"
+    try:
+        REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+        days, downloads, old_files = _downloads_files_older_than(days_old)
+        categories = sysinfo.scan_cleanup_targets()
+        target = REPORTS_DIR / f"cleanup_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+        data = {
+            "created_at": datetime.now().isoformat(timespec="seconds"),
+            "cleanup_categories": [
+                {
+                    "key": cat.key,
+                    "label": cat.label,
+                    "size_bytes": cat.size_bytes,
+                    "paths": list(cat.paths),
+                }
+                for cat in categories
+            ],
+            "downloads_old_files": {
+                "days_old": days,
+                "root": str(downloads),
+                "count": len(old_files),
+                "files": [str(path) for path in old_files[:100]],
+            },
+        }
+        target.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    except Exception as exc:
+        return ToolResult(False, title, "Could not create cleanup report.", errors=[str(exc)])
+    total = sum(cat.size_bytes for cat in categories)
+    return ToolResult(
+        True,
+        title,
+        f"Cleanup report written to {target}.",
+        [
+            f"Scanned cleanup categories: {len(categories)} ({sysinfo.format_bytes(total)})",
+            f"Downloads files older than {days} days: {len(old_files)}",
+            str(target),
+        ],
+    )
+
+
+def clean_downloads_old_files(days_old=30):
+    title = "Clean Old Downloads"
+    try:
+        days, downloads, old_files = _downloads_files_older_than(days_old)
+    except Exception as exc:
+        return ToolResult(False, title, "Could not scan Downloads.", errors=[str(exc)])
+    if not old_files:
+        return ToolResult(True, title, f"No Downloads files older than {days} days were found.", [str(downloads)])
+    bytes_freed = 0
+    errors = []
+    deleted = 0
+    for path in old_files:
+        try:
+            size = path.stat().st_size
+            path.unlink()
+            bytes_freed += size
+            deleted += 1
+        except OSError as exc:
+            errors.append(f"{path}: {exc}")
+    return ToolResult(
+        not errors,
+        title,
+        f"Deleted {deleted} Downloads file(s) older than {days} days; freed {sysinfo.format_bytes(bytes_freed)}.",
+        [str(path) for path in old_files[:12]],
+        errors[:20],
+    )
+
+
+def empty_temp_and_recycle_bin():
+    title = "Clean Temp and Recycle Bin"
+    temp_result = clean_cleanup_categories_by_keys(["user_temp", "windows_temp"])
+    recycle_result = empty_recycle_bin()
+    details = []
+    errors = []
+    for result in (temp_result, recycle_result):
+        details.append(f"{result.title}: {result.summary}")
+        details.extend(result.details[:6])
+        errors.extend(result.errors)
+    return ToolResult(
+        temp_result.success and recycle_result.success,
+        title,
+        "Temp files and Recycle Bin cleanup finished.",
+        details[:16],
+        errors,
+    )
+
+
+def open_large_file_location(file_path):
+    title = "Open Large File Location"
+    if not is_windows():
+        return windows_only_result(title)
+    raw = str(file_path or "").strip()
+    if not raw:
+        return ToolResult(False, title, "No file was selected.", errors=["Missing file path"])
+    try:
+        path = Path(raw).expanduser().resolve()
+        allowed_roots = [
+            Path.home().resolve(),
+            (Path.home() / "Downloads").resolve(),
+            (Path.home() / "Desktop").resolve(),
+            (Path.home() / "Documents").resolve(),
+            (Path.home() / "Pictures").resolve(),
+        ]
+        if not path.is_file():
+            return ToolResult(False, title, "That file does not exist.", errors=[str(path)])
+        if not any(os.path.commonpath([str(path), str(root)]) == str(root) for root in allowed_roots):
+            return ToolResult(False, title, "File must be under an allowlisted user folder.", errors=[str(path)])
+        code, _stdout, stderr = _run_command(["explorer.exe", "/select,", str(path)], timeout=10)
+    except (OSError, ValueError) as exc:
+        return ToolResult(False, title, "Could not open the file location.", errors=[str(exc)])
+    if code != 0 and stderr:
+        return ToolResult(False, title, "Could not open the file location.", errors=[stderr])
+    return ToolResult(True, title, f"Opened location for {path.name}.", [str(path)])
 
 
 THEME_KEYS = frozenset({"light", "dark"})
@@ -1774,6 +2089,33 @@ def start_defender_quick_scan():
     )
 
 
+def repair_windows_update_basic():
+    title = "Repair Windows Update Services"
+    if not is_windows():
+        return windows_only_result(title)
+    services = ("wuauserv", "BITS", "cryptsvc")
+    details = []
+    errors = []
+    for service in services:
+        code, stdout, stderr = _run_powershell(
+            f"Restart-Service -Name {_ps_quote(service)} -Force -ErrorAction Stop",
+            timeout=45,
+        )
+        ok = code == 0
+        details.append(f"{service}: {'restarted' if ok else 'failed'}")
+        if stdout:
+            details.append(stdout)
+        if stderr and not ok:
+            errors.append(f"{service}: {stderr}")
+    return ToolResult(
+        not errors,
+        title,
+        "Windows Update-related services restarted." if not errors else "Some Windows Update services could not be restarted.",
+        details,
+        errors,
+    )
+
+
 def flush_arp_cache():
     title = "Flush ARP Cache"
     if not is_windows():
@@ -1955,6 +2297,92 @@ def restart_audio_service():
         "Windows Audio service restarted." if success else "Could not restart the Windows Audio service.",
         [stdout] if stdout else [],
         [stderr] if stderr else [],
+    )
+
+
+def restart_audio_stack():
+    result = restart_audio_service()
+    return ToolResult(result.success, "Restart Audio Stack", result.summary, result.details, result.errors)
+
+
+def restart_bluetooth_stack():
+    title = "Restart Bluetooth Stack"
+    if not is_windows():
+        return windows_only_result(title)
+    code, stdout, stderr = _run_powershell(
+        "Restart-Service -Name bthserv -Force -ErrorAction Stop",
+        timeout=45,
+    )
+    success = code == 0
+    return ToolResult(
+        success,
+        title,
+        "Bluetooth service restarted." if success else "Could not restart the Bluetooth service.",
+        [stdout] if stdout else [],
+        [stderr] if stderr else [],
+    )
+
+
+def clear_print_queue():
+    title = "Clear Print Queue"
+    if not is_windows():
+        return windows_only_result(title)
+    command = (
+        "Stop-Service -Name Spooler -Force -ErrorAction Stop; "
+        "$path = Join-Path $env:WINDIR 'System32\\spool\\PRINTERS'; "
+        "$items = Get-ChildItem -LiteralPath $path -File -ErrorAction SilentlyContinue; "
+        "$count = @($items).Count; "
+        "$items | Remove-Item -Force -ErrorAction SilentlyContinue; "
+        "Start-Service -Name Spooler -ErrorAction Stop; "
+        "[pscustomobject]@{Deleted=$count} | ConvertTo-Json -Compress"
+    )
+    data, error = _run_json_powershell(command, timeout=60)
+    if error and not data:
+        return ToolResult(False, title, "Could not clear the print queue.", errors=[error])
+    deleted = int((data or {}).get("Deleted") or 0)
+    return ToolResult(True, title, f"Cleared {deleted} queued print file(s).", [f"Deleted: {deleted}"])
+
+
+def set_sleep_timeout(ac_minutes=None, dc_minutes=None):
+    return _set_power_timeout("Set Sleep Timeout", "standby-timeout", ac_minutes, dc_minutes)
+
+
+def set_display_sleep_timeout(ac_minutes=None, dc_minutes=None):
+    return _set_power_timeout("Set Display Sleep Timeout", "monitor-timeout", ac_minutes, dc_minutes)
+
+
+def _set_power_timeout(title, setting_prefix, ac_minutes=None, dc_minutes=None):
+    if not is_windows():
+        return windows_only_result(title)
+    details = []
+    errors = []
+    values = (("ac", ac_minutes), ("dc", dc_minutes))
+    for mode, value in values:
+        if value is None:
+            continue
+        try:
+            minutes = max(0, min(int(value), 240))
+        except (TypeError, ValueError):
+            errors.append(f"{mode.upper()} timeout must be a number of minutes.")
+            continue
+        code, stdout, stderr = _run_command(
+            ["powercfg", f"/change", f"{setting_prefix}-{mode}", str(minutes)],
+            timeout=20,
+        )
+        ok = code == 0
+        details.append(f"{mode.upper()}: {minutes} minute(s) ({'ok' if ok else 'failed'})")
+        if stdout:
+            details.append(stdout)
+        if stderr and not ok:
+            errors.append(f"{mode.upper()}: {stderr}")
+    if not details:
+        return ToolResult(False, title, "No timeout value was provided.", errors=errors or ["Missing timeout"])
+    return ToolResult(
+        not errors,
+        title,
+        "Power timeout updated." if not errors else "Some power timeout changes failed.",
+        details,
+        errors,
     )
 
 

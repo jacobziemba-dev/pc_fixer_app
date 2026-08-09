@@ -933,6 +933,186 @@ ASSISTANT_TOOLS = {
         confirm_label="Open",
         keywords=("disk management", "diskmgmt"),
     ),
+    "close_app": AssistantTool(
+        "close_app",
+        "Close app",
+        "Close one non-protected app from the current process snapshot.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        payload_schema={"pid": "int"},
+        confirm_label="Close App",
+        keywords=("close app", "quit app", "force close", "close frozen app"),
+    ),
+    "restart_app": AssistantTool(
+        "restart_app",
+        "Restart app",
+        "Close and relaunch one non-protected app when its executable path is known.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        payload_schema={"pid": "int", "executable_path": "str"},
+        confirm_label="Restart App",
+        keywords=("restart app", "relaunch app"),
+    ),
+    "disable_startup_app": AssistantTool(
+        "disable_startup_app",
+        "Disable startup app",
+        "Disable one allowlisted startup item after resolving it from the snapshot.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        payload_schema={"name": "str", "source": "str", "command": "str?"},
+        confirm_label="Disable Startup",
+        keywords=("disable startup app", "stop app from starting", "turn off startup"),
+    ),
+    "fix_internet_basic": AssistantTool(
+        "fix_internet_basic",
+        "Fix internet basics",
+        "Run a fixed basic network repair sequence: flush DNS, flush ARP, renew IP.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        confirm_label="Fix Internet",
+        keywords=("fix internet", "repair internet", "internet not working", "network repair"),
+    ),
+    "set_dns_provider": AssistantTool(
+        "set_dns_provider",
+        "Set DNS provider",
+        "Set one adapter DNS to Cloudflare, Google, or Quad9.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        payload_schema={"adapter_name": "str", "provider": "str"},
+        confirm_label="Set DNS",
+        keywords=("set dns", "cloudflare dns", "google dns", "quad9"),
+    ),
+    "reset_dns_to_automatic": AssistantTool(
+        "reset_dns_to_automatic",
+        "Reset DNS to automatic",
+        "Restore one adapter DNS server settings to automatic/DHCP.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        payload_schema={"adapter_name": "str"},
+        confirm_label="Reset DNS",
+        keywords=("automatic dns", "reset dns", "dhcp dns"),
+    ),
+    "clean_downloads_old_files": AssistantTool(
+        "clean_downloads_old_files",
+        "Clean old Downloads files",
+        "Delete files under Downloads older than a clamped age.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        payload_schema={"days_old": "int?"},
+        confirm_label="Clean Downloads",
+        keywords=("clean downloads", "old downloads", "delete old downloads"),
+    ),
+    "empty_temp_and_recycle_bin": AssistantTool(
+        "empty_temp_and_recycle_bin",
+        "Clean temp and Recycle Bin",
+        "Clean safe temp categories and empty the Recycle Bin.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        confirm_label="Clean",
+        keywords=("clean temp and recycle", "empty temp and recycle", "clean junk"),
+    ),
+    "open_large_file_location": AssistantTool(
+        "open_large_file_location",
+        "Open large file location",
+        "Open Explorer to an allowlisted file path under the user's folders.",
+        risk=LOW_RISK,
+        payload_schema={"file_path": "str"},
+        confirm_label="Open",
+        keywords=("open large file", "show large file", "file location"),
+    ),
+    "create_cleanup_report": AssistantTool(
+        "create_cleanup_report",
+        "Create cleanup report",
+        "Write a cleanup candidates report without deleting files.",
+        risk=READ_ONLY,
+        payload_schema={"days_old": "int?"},
+        confirm_label="Report",
+        keywords=("cleanup report", "junk report", "cleanup candidates"),
+    ),
+    "repair_windows_update_basic": AssistantTool(
+        "repair_windows_update_basic",
+        "Repair Windows Update services",
+        "Restart Windows Update-related services only.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        confirm_label="Repair Updates",
+        keywords=("repair windows update", "fix windows update", "update services"),
+    ),
+    "run_defender_quick_scan": AssistantTool(
+        "run_defender_quick_scan",
+        "Run Defender quick scan",
+        "Run a Microsoft Defender quick scan.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        confirm_label="Scan",
+        keywords=("run defender scan", "scan for malware", "quick virus scan"),
+    ),
+    "restart_audio_stack": AssistantTool(
+        "restart_audio_stack",
+        "Restart audio stack",
+        "Restart the Windows Audio service.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        confirm_label="Restart Audio",
+        keywords=("restart audio stack", "fix sound", "audio broken"),
+    ),
+    "restart_bluetooth_stack": AssistantTool(
+        "restart_bluetooth_stack",
+        "Restart Bluetooth stack",
+        "Restart the Windows Bluetooth service.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        confirm_label="Restart Bluetooth",
+        keywords=("restart bluetooth", "fix bluetooth", "bluetooth broken"),
+    ),
+    "clear_print_queue": AssistantTool(
+        "clear_print_queue",
+        "Clear print queue",
+        "Clear queued spooler files and restart the Print Spooler.",
+        risk=MEDIUM_RISK,
+        requires_confirmation=True,
+        confirm_label="Clear Queue",
+        keywords=("clear print queue", "stuck print job", "printer queue"),
+    ),
+    "set_sleep_timeout": AssistantTool(
+        "set_sleep_timeout",
+        "Set sleep timeout",
+        "Set AC and/or battery sleep timeout in minutes.",
+        risk=LOW_RISK,
+        requires_confirmation=True,
+        payload_schema={"ac_minutes": "int?", "dc_minutes": "int?"},
+        confirm_label="Set Timeout",
+        keywords=("sleep timeout", "sleep after", "never sleep"),
+    ),
+    "set_display_sleep_timeout": AssistantTool(
+        "set_display_sleep_timeout",
+        "Set display sleep timeout",
+        "Set AC and/or battery screen-off timeout in minutes.",
+        risk=LOW_RISK,
+        requires_confirmation=True,
+        payload_schema={"ac_minutes": "int?", "dc_minutes": "int?"},
+        confirm_label="Set Timeout",
+        keywords=("screen timeout", "display timeout", "turn off display"),
+    ),
+    "set_default_printer": AssistantTool(
+        "set_default_printer",
+        "Set default printer",
+        "Set a resolved installed printer as the default printer.",
+        risk=LOW_RISK,
+        requires_confirmation=True,
+        payload_schema={"printer_name": "str"},
+        confirm_label="Set Printer",
+        keywords=("default printer", "set printer"),
+    ),
+    "open_printer_queue": AssistantTool(
+        "open_printer_queue",
+        "Open printer queue",
+        "Open a resolved printer queue.",
+        risk=LOW_RISK,
+        payload_schema={"printer_name": "str"},
+        confirm_label="Open Queue",
+        keywords=("open printer queue", "print queue"),
+    ),
 }
 
 ASSISTANT_SKILLS = {
@@ -1798,6 +1978,198 @@ ASSISTANT_SKILLS = {
         ASSISTANT_TOOLS["open_disk_management"].requires_confirmation,
         "open_disk_management",
     ),
+    "close_app": AssistantSkill(
+        "close_app",
+        "Close one non-protected app from the process snapshot.",
+        {"pid": "int?", "process_name": "str?", "app": "str?"},
+        ASSISTANT_TOOLS["close_app"].risk,
+        ASSISTANT_TOOLS["close_app"].requires_confirmation,
+        "close_app",
+    ),
+    "restart_app": AssistantSkill(
+        "restart_app",
+        "Close and relaunch one non-protected app when its executable path is known.",
+        {"pid": "int?", "process_name": "str?", "app": "str?"},
+        ASSISTANT_TOOLS["restart_app"].risk,
+        ASSISTANT_TOOLS["restart_app"].requires_confirmation,
+        "restart_app",
+    ),
+    "open_app_settings": AssistantSkill(
+        "open_app_settings",
+        "Open Windows installed-app settings.",
+        {},
+        ASSISTANT_TOOLS["open_windows_settings"].risk,
+        ASSISTANT_TOOLS["open_windows_settings"].requires_confirmation,
+        "open_windows_settings",
+    ),
+    "disable_startup_app": AssistantSkill(
+        "disable_startup_app",
+        "Disable one startup app after Python resolves it from the snapshot.",
+        {"name": "str?", "source": "str?"},
+        ASSISTANT_TOOLS["disable_startup_app"].risk,
+        ASSISTANT_TOOLS["disable_startup_app"].requires_confirmation,
+        "disable_startup_app",
+    ),
+    "fix_internet_basic": AssistantSkill(
+        "fix_internet_basic",
+        "Flush DNS, flush ARP, and renew IP using a fixed repair sequence.",
+        {},
+        ASSISTANT_TOOLS["fix_internet_basic"].risk,
+        ASSISTANT_TOOLS["fix_internet_basic"].requires_confirmation,
+        "fix_internet_basic",
+    ),
+    "set_dns_provider": AssistantSkill(
+        "set_dns_provider",
+        "Set adapter DNS to an allowlisted provider.",
+        {"provider": "str", "adapter_name": "str?"},
+        ASSISTANT_TOOLS["set_dns_provider"].risk,
+        ASSISTANT_TOOLS["set_dns_provider"].requires_confirmation,
+        "set_dns_provider",
+    ),
+    "reset_dns_to_automatic": AssistantSkill(
+        "reset_dns_to_automatic",
+        "Restore adapter DNS to automatic/DHCP.",
+        {"adapter_name": "str?"},
+        ASSISTANT_TOOLS["reset_dns_to_automatic"].risk,
+        ASSISTANT_TOOLS["reset_dns_to_automatic"].requires_confirmation,
+        "reset_dns_to_automatic",
+    ),
+    "open_wifi_settings": AssistantSkill(
+        "open_wifi_settings",
+        "Open Windows Wi-Fi settings.",
+        {},
+        ASSISTANT_TOOLS["open_windows_settings"].risk,
+        ASSISTANT_TOOLS["open_windows_settings"].requires_confirmation,
+        "open_windows_settings",
+    ),
+    "open_proxy_settings": AssistantSkill(
+        "open_proxy_settings",
+        "Open Windows proxy settings.",
+        {},
+        ASSISTANT_TOOLS["open_windows_settings"].risk,
+        ASSISTANT_TOOLS["open_windows_settings"].requires_confirmation,
+        "open_windows_settings",
+    ),
+    "open_network_reset_settings": AssistantSkill(
+        "open_network_reset_settings",
+        "Open Windows network reset/status settings.",
+        {},
+        ASSISTANT_TOOLS["open_windows_settings"].risk,
+        ASSISTANT_TOOLS["open_windows_settings"].requires_confirmation,
+        "open_windows_settings",
+    ),
+    "clean_downloads_old_files": AssistantSkill(
+        "clean_downloads_old_files",
+        "Delete files under Downloads older than a clamped age.",
+        {"days_old": "int?"},
+        ASSISTANT_TOOLS["clean_downloads_old_files"].risk,
+        ASSISTANT_TOOLS["clean_downloads_old_files"].requires_confirmation,
+        "clean_downloads_old_files",
+    ),
+    "empty_temp_and_recycle_bin": AssistantSkill(
+        "empty_temp_and_recycle_bin",
+        "Clean safe temp categories and empty the Recycle Bin.",
+        {},
+        ASSISTANT_TOOLS["empty_temp_and_recycle_bin"].risk,
+        ASSISTANT_TOOLS["empty_temp_and_recycle_bin"].requires_confirmation,
+        "empty_temp_and_recycle_bin",
+    ),
+    "open_large_file_location": AssistantSkill(
+        "open_large_file_location",
+        "Open Explorer to an allowlisted file path.",
+        {"file_path": "str"},
+        ASSISTANT_TOOLS["open_large_file_location"].risk,
+        ASSISTANT_TOOLS["open_large_file_location"].requires_confirmation,
+        "open_large_file_location",
+    ),
+    "create_cleanup_report": AssistantSkill(
+        "create_cleanup_report",
+        "Write a cleanup candidates report without deleting files.",
+        {"days_old": "int?"},
+        ASSISTANT_TOOLS["create_cleanup_report"].risk,
+        ASSISTANT_TOOLS["create_cleanup_report"].requires_confirmation,
+        "create_cleanup_report",
+    ),
+    "repair_windows_update_basic": AssistantSkill(
+        "repair_windows_update_basic",
+        "Restart Windows Update-related services.",
+        {},
+        ASSISTANT_TOOLS["repair_windows_update_basic"].risk,
+        ASSISTANT_TOOLS["repair_windows_update_basic"].requires_confirmation,
+        "repair_windows_update_basic",
+    ),
+    "run_defender_quick_scan": AssistantSkill(
+        "run_defender_quick_scan",
+        "Run a Microsoft Defender quick scan.",
+        {},
+        ASSISTANT_TOOLS["run_defender_quick_scan"].risk,
+        ASSISTANT_TOOLS["run_defender_quick_scan"].requires_confirmation,
+        "run_defender_quick_scan",
+    ),
+    "restart_audio_stack": AssistantSkill(
+        "restart_audio_stack",
+        "Restart the Windows Audio service.",
+        {},
+        ASSISTANT_TOOLS["restart_audio_stack"].risk,
+        ASSISTANT_TOOLS["restart_audio_stack"].requires_confirmation,
+        "restart_audio_stack",
+    ),
+    "restart_bluetooth_stack": AssistantSkill(
+        "restart_bluetooth_stack",
+        "Restart the Windows Bluetooth service.",
+        {},
+        ASSISTANT_TOOLS["restart_bluetooth_stack"].risk,
+        ASSISTANT_TOOLS["restart_bluetooth_stack"].requires_confirmation,
+        "restart_bluetooth_stack",
+    ),
+    "clear_print_queue": AssistantSkill(
+        "clear_print_queue",
+        "Clear queued print files and restart the Print Spooler.",
+        {},
+        ASSISTANT_TOOLS["clear_print_queue"].risk,
+        ASSISTANT_TOOLS["clear_print_queue"].requires_confirmation,
+        "clear_print_queue",
+    ),
+    "set_sleep_timeout": AssistantSkill(
+        "set_sleep_timeout",
+        "Set AC and/or battery sleep timeout in minutes.",
+        {"ac_minutes": "int?", "dc_minutes": "int?"},
+        ASSISTANT_TOOLS["set_sleep_timeout"].risk,
+        ASSISTANT_TOOLS["set_sleep_timeout"].requires_confirmation,
+        "set_sleep_timeout",
+    ),
+    "set_display_sleep_timeout": AssistantSkill(
+        "set_display_sleep_timeout",
+        "Set AC and/or battery screen-off timeout in minutes.",
+        {"ac_minutes": "int?", "dc_minutes": "int?"},
+        ASSISTANT_TOOLS["set_display_sleep_timeout"].risk,
+        ASSISTANT_TOOLS["set_display_sleep_timeout"].requires_confirmation,
+        "set_display_sleep_timeout",
+    ),
+    "set_default_printer": AssistantSkill(
+        "set_default_printer",
+        "Set a resolved installed printer as default.",
+        {"printer_name": "str?", "printer": "str?"},
+        ASSISTANT_TOOLS["set_default_printer"].risk,
+        ASSISTANT_TOOLS["set_default_printer"].requires_confirmation,
+        "set_default_printer",
+    ),
+    "open_printer_queue": AssistantSkill(
+        "open_printer_queue",
+        "Open a resolved printer queue.",
+        {"printer_name": "str?", "printer": "str?"},
+        ASSISTANT_TOOLS["open_printer_queue"].risk,
+        ASSISTANT_TOOLS["open_printer_queue"].requires_confirmation,
+        "open_printer_queue",
+    ),
+    "toggle_night_light_settings": AssistantSkill(
+        "toggle_night_light_settings",
+        "Open Night Light settings.",
+        {},
+        ASSISTANT_TOOLS["open_windows_settings"].risk,
+        ASSISTANT_TOOLS["open_windows_settings"].requires_confirmation,
+        "open_windows_settings",
+    ),
 }
 
 TAB_ACTION_KINDS = {
@@ -1822,7 +2194,8 @@ SKILL_DOMAIN_KEYWORDS = {
     "network": (
         "network", "internet", "wifi", "wi-fi", "ethernet", "dns", "adapter",
         "ip", "winsock", "ping", "gateway", "offline", "connection",
-        "ports", "listening", "proxy", "signal", "latency",
+        "ports", "listening", "proxy", "signal", "latency", "cloudflare",
+        "quad9", "network reset",
     ),
     "display": ("display", "monitor", "refresh rate", "screen", "hz", "resolution"),
     "audio": (
@@ -1846,12 +2219,13 @@ SKILL_DOMAIN_KEYWORDS = {
     ),
     "power": (
         "power", "battery", "power plan", "performance plan", "power saver",
-        "sleep", "lock", "suspend",
+        "sleep", "lock", "suspend", "sleep timeout", "screen timeout",
     ),
     "security": (
         "security", "defender", "firewall", "update", "updates", "event log", "error",
         "sfc", "dism", "shutdown", "unexpected", "virus", "malware", "antivirus",
         "activation", "license", "bitlocker", "tpm", "secure boot", "reliability",
+        "windows update",
     ),
     "hardware": (
         "hardware", "gpu", "cpu", "bios", "motherboard", "specs", "uptime",
@@ -1860,7 +2234,7 @@ SKILL_DOMAIN_KEYWORDS = {
     ),
     "process": (
         "process", "processes", "task manager", "end process", "kill",
-        "cpu hog", "frozen", "not responding", "hung",
+        "cpu hog", "frozen", "not responding", "hung", "close app", "restart app",
         "slow", "lag", "sluggish", "performance", "freezing", "stutter",
     ),
     "system": (
@@ -1868,7 +2242,8 @@ SKILL_DOMAIN_KEYWORDS = {
         "explorer", "restore point", "open folder", "printer", "spooler",
         "services", "troubleshoot", "troubleshooter", "theme", "dark mode",
         "event viewer", "system information", "scheduled tasks", "proxy",
-        "default browser", "local users", "time sync", "arp",
+        "default browser", "local users", "time sync", "arp", "print queue",
+        "night light", "startup apps",
     ),
 }
 
@@ -2010,6 +2385,30 @@ SKILL_DOMAINS = {
     "open_system_information": ("system", "hardware"),
     "open_performance_monitor": ("system", "process"),
     "open_disk_management": ("system", "storage"),
+    "close_app": ("process",),
+    "restart_app": ("process",),
+    "open_app_settings": ("system",),
+    "disable_startup_app": ("startup",),
+    "fix_internet_basic": ("network",),
+    "set_dns_provider": ("network",),
+    "reset_dns_to_automatic": ("network",),
+    "open_wifi_settings": ("network", "system"),
+    "open_proxy_settings": ("network", "system"),
+    "open_network_reset_settings": ("network", "system"),
+    "clean_downloads_old_files": ("cleanup", "storage"),
+    "empty_temp_and_recycle_bin": ("cleanup",),
+    "open_large_file_location": ("storage",),
+    "create_cleanup_report": ("cleanup", "storage"),
+    "repair_windows_update_basic": ("security", "system"),
+    "run_defender_quick_scan": ("security",),
+    "restart_audio_stack": ("audio", "system"),
+    "restart_bluetooth_stack": ("hardware", "system"),
+    "clear_print_queue": ("system",),
+    "set_sleep_timeout": ("power",),
+    "set_display_sleep_timeout": ("power", "display"),
+    "set_default_printer": ("system",),
+    "open_printer_queue": ("system",),
+    "toggle_night_light_settings": ("display", "system"),
 }
 
 FULL_CATALOG_PROMPTS = (
@@ -2143,7 +2542,11 @@ def render_capability_overview():
         if not names:
             continue
         label = CAPABILITY_DOMAIN_LABELS.get(domain, domain)
-        lines.append(f"- {label}: {', '.join(names)}")
+        preview_names = names[:10]
+        preview = ", ".join(preview_names)
+        if len(names) > len(preview_names):
+            preview += f", +{len(names) - len(preview_names)} more"
+        lines.append(f"- {label}: {preview}")
     return "\n".join(lines)
 
 
@@ -2691,6 +3094,24 @@ def propose_actions(user_text, snapshot=None):
             "load_saved_layout",
             "restart_network_adapter",
             "set_power_plan",
+            "close_app",
+            "restart_app",
+            "disable_startup_app",
+            "fix_internet_basic",
+            "set_dns_provider",
+            "reset_dns_to_automatic",
+            "clean_downloads_old_files",
+            "empty_temp_and_recycle_bin",
+            "open_large_file_location",
+            "repair_windows_update_basic",
+            "run_defender_quick_scan",
+            "restart_audio_stack",
+            "restart_bluetooth_stack",
+            "clear_print_queue",
+            "set_sleep_timeout",
+            "set_display_sleep_timeout",
+            "set_default_printer",
+            "open_printer_queue",
         }:
             continue
         if _matches_any(lowered, tool.keywords):
@@ -2968,6 +3389,25 @@ def skill_request_to_action(request, snapshot=None):
     skill = ASSISTANT_SKILLS[request["skill"]]
     args = dict(request.get("arguments") or {})
     kind = skill.action_kind
+    skill_name = request["skill"]
+
+    settings_aliases = {
+        "open_app_settings": "app_settings",
+        "open_wifi_settings": "wifi",
+        "open_proxy_settings": "proxy",
+        "open_network_reset_settings": "network_reset",
+        "toggle_night_light_settings": "night_light",
+    }
+    if skill_name in settings_aliases:
+        page = settings_aliases[skill_name]
+        return _action(
+            "open_windows_settings",
+            description=f"Open Windows Settings page ({page}).",
+            payload={"page": page},
+        ), ""
+
+    if skill_name == "run_defender_quick_scan":
+        return _action("start_defender_quick_scan", payload={}), ""
 
     if kind == "clean_cleanup_candidates":
         keys = args.get("category_keys")
@@ -3154,13 +3594,15 @@ def skill_request_to_action(request, snapshot=None):
             "display", "network", "windows_update", "apps", "sound",
             "storage", "power", "privacy", "troubleshoot", "about",
             "bluetooth", "accounts", "personalization", "gaming",
-            "windows_security", "date_time",
+            "windows_security", "date_time", "wifi", "proxy",
+            "network_reset", "app_settings", "startup_apps", "night_light",
         }
         if page not in allowed:
             return None, (
                 "Settings page must be display, network, windows_update, apps, sound, "
                 "storage, power, privacy, troubleshoot, about, bluetooth, accounts, "
-                "personalization, gaming, windows_security, or date_time."
+                "personalization, gaming, windows_security, date_time, wifi, proxy, "
+                "network_reset, app_settings, startup_apps, or night_light."
             )
         return _action(
             kind,
@@ -3351,6 +3793,102 @@ def skill_request_to_action(request, snapshot=None):
             payload={"days": days},
         ), ""
 
+    if kind in {"close_app", "restart_app"}:
+        process, message = _resolve_process(args, snapshot)
+        if not process:
+            return None, message
+        pid = int(process["pid"])
+        allowed, info = sysinfo.is_process_termination_allowed(pid, process.get("name", ""))
+        if not allowed:
+            return None, info
+        payload = {"pid": pid}
+        app_name = process.get("name", "app")
+        if kind == "restart_app":
+            executable = process.get("exe") or process.get("path") or process.get("executable_path")
+            if not executable:
+                return None, "That app cannot be restarted because its executable path is not in the snapshot."
+            payload["executable_path"] = str(executable)
+        verb = "Restart" if kind == "restart_app" else "Close"
+        return _action(
+            kind,
+            description=f"{verb} {app_name} (PID {pid}).",
+            payload=payload,
+        ), ""
+
+    if kind == "disable_startup_app":
+        item, message = _resolve_startup_item(args, snapshot)
+        if not item:
+            return None, message
+        payload = {
+            "name": item.get("name", ""),
+            "source": item.get("source", ""),
+        }
+        if item.get("command"):
+            payload["command"] = str(item["command"])
+        return _action(
+            kind,
+            description=f"Disable startup app \"{payload['name']}\" ({payload['source']}).",
+            payload=payload,
+        ), ""
+
+    if kind in {"set_dns_provider", "reset_dns_to_automatic"}:
+        adapter, message = _resolve_adapter(args, snapshot)
+        if not adapter:
+            return None, message
+        payload = {"adapter_name": adapter["name"]}
+        if kind == "set_dns_provider":
+            provider = str(args.get("provider", "")).strip().lower()
+            if provider not in toolbox.DNS_PROVIDER_SERVERS:
+                return None, (
+                    "DNS provider must be cloudflare, google, or quad9."
+                )
+            payload["provider"] = provider
+            description = f"Set {adapter['name']} DNS provider to {provider}."
+        else:
+            description = f"Reset {adapter['name']} DNS to automatic."
+        return _action(kind, description=description, payload=payload), ""
+
+    if kind == "clean_downloads_old_files":
+        days = int(args.get("days_old", 30)) if args.get("days_old") is not None else 30
+        days = max(7, min(days, 3650))
+        return _action(
+            kind,
+            description=f"Delete files under Downloads older than {days} days.",
+            payload={"days_old": days},
+        ), ""
+
+    if kind == "create_cleanup_report":
+        days = int(args.get("days_old", 30)) if args.get("days_old") is not None else 30
+        days = max(7, min(days, 3650))
+        return _action(kind, payload={"days_old": days}), ""
+
+    if kind == "open_large_file_location":
+        file_path = str(args.get("file_path") or "").strip()
+        if not file_path:
+            return None, "Provide a file path from an allowlisted user folder."
+        return _action(kind, payload={"file_path": file_path}), ""
+
+    if kind in {"set_sleep_timeout", "set_display_sleep_timeout"}:
+        payload = {}
+        for key in ("ac_minutes", "dc_minutes"):
+            if args.get(key) is not None:
+                payload[key] = max(0, min(int(args[key]), 240))
+        if not payload:
+            return None, "Provide ac_minutes and/or dc_minutes."
+        return _action(kind, payload=payload), ""
+
+    if kind in {"set_default_printer", "open_printer_queue"}:
+        printer, message = _resolve_printer(args)
+        if not printer:
+            return None, message
+        name = printer.get("name", "")
+        verb = "Set default printer to" if kind == "set_default_printer" else "Open printer queue for"
+        return _action(
+            kind,
+            description=f"{verb} {name}.",
+            payload={"printer_name": name},
+        ), ""
+
     return _action(kind, payload={}), ""
 
 
@@ -3509,6 +4047,26 @@ def _resolve_process(args, snapshot):
         if needle in str(process.get("name", "")).lower()
     ]
     return _single_match(matches, "process")
+
+
+def _resolve_printer(args):
+    try:
+        printers = sysinfo.list_printers()
+    except Exception:
+        printers = []
+    if not printers:
+        return None, "No installed printers were found."
+    needle = str(args.get("printer_name") or args.get("printer") or "").strip().lower()
+    if not needle and len(printers) == 1:
+        matches = printers
+    elif not needle:
+        matches = [printer for printer in printers if printer.get("is_default")]
+    else:
+        matches = [
+            printer for printer in printers
+            if needle in str(printer.get("name", "")).lower()
+        ]
+    return _single_match(matches, "printer")
 
 
 def _resolve_display(args, snapshot):
@@ -3701,6 +4259,10 @@ def _execute_toolbox_action(action):
         )
     if kind == "end_process":
         return toolbox.end_process(payload.get("pid"))
+    if kind == "close_app":
+        return toolbox.close_app(payload.get("pid"))
+    if kind == "restart_app":
+        return toolbox.restart_app(payload.get("pid"), payload.get("executable_path", ""))
     if kind == "set_startup_item_enabled":
         return toolbox.set_startup_item_enabled(
             payload.get("name", ""),
@@ -3708,8 +4270,20 @@ def _execute_toolbox_action(action):
             bool(payload.get("enabled")),
             command=payload.get("command", ""),
         )
+    if kind == "disable_startup_app":
+        return toolbox.disable_startup_app(
+            payload.get("name", ""),
+            payload.get("source", ""),
+            command=payload.get("command", ""),
+        )
     if kind == "renew_ip_address":
         return toolbox.renew_ip_address()
+    if kind == "fix_internet_basic":
+        return toolbox.fix_internet_basic()
+    if kind == "set_dns_provider":
+        return toolbox.set_dns_provider(payload.get("adapter_name", ""), payload.get("provider", ""))
+    if kind == "reset_dns_to_automatic":
+        return toolbox.reset_dns_to_automatic(payload.get("adapter_name", ""))
     if kind == "reset_winsock":
         return toolbox.reset_winsock()
     if kind == "check_pending_reboot":
@@ -3732,6 +4306,14 @@ def _execute_toolbox_action(action):
         return toolbox.empty_recycle_bin()
     if kind in {"clean_temp_files", "clean_browser_cache", "clean_thumbnail_cache"}:
         return toolbox.clean_cleanup_categories_by_keys(payload.get("category_keys", []))
+    if kind == "clean_downloads_old_files":
+        return toolbox.clean_downloads_old_files(days_old=payload.get("days_old", 30))
+    if kind == "empty_temp_and_recycle_bin":
+        return toolbox.empty_temp_and_recycle_bin()
+    if kind == "open_large_file_location":
+        return toolbox.open_large_file_location(payload.get("file_path", ""))
+    if kind == "create_cleanup_report":
+        return toolbox.create_cleanup_report(days_old=payload.get("days_old", 30))
     if kind == "list_network_adapters":
         return toolbox.list_network_adapters()
     if kind == "check_dns_resolve":
@@ -3820,6 +4402,28 @@ def _execute_toolbox_action(action):
         return toolbox.list_wifi_profiles()
     if kind == "start_defender_quick_scan":
         return toolbox.start_defender_quick_scan()
+    if kind == "repair_windows_update_basic":
+        return toolbox.repair_windows_update_basic()
+    if kind == "restart_audio_stack":
+        return toolbox.restart_audio_stack()
+    if kind == "restart_bluetooth_stack":
+        return toolbox.restart_bluetooth_stack()
+    if kind == "clear_print_queue":
+        return toolbox.clear_print_queue()
+    if kind == "set_sleep_timeout":
+        return toolbox.set_sleep_timeout(
+            ac_minutes=payload.get("ac_minutes"),
+            dc_minutes=payload.get("dc_minutes"),
+        )
+    if kind == "set_display_sleep_timeout":
+        return toolbox.set_display_sleep_timeout(
+            ac_minutes=payload.get("ac_minutes"),
+            dc_minutes=payload.get("dc_minutes"),
+        )
+    if kind == "set_default_printer":
+        return toolbox.set_default_printer(payload.get("printer_name", ""))
+    if kind == "open_printer_queue":
+        return toolbox.open_printer_queue(payload.get("printer_name", ""))
     if kind == "flush_arp_cache":
         return toolbox.flush_arp_cache()
     if kind == "generate_battery_health_report":
